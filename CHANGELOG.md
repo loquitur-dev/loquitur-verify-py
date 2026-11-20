@@ -14,6 +14,12 @@ a vocabulary or a vector.
   sentence said the run could not establish everything requested.
 - `CONTRIBUTING.md`: pull requests are merged with *Rebase and merge* only.
 
+### Changed
+- `SECURITY.md`: the response times are set for one maintainer with no deputy; during an
+  absence a report waits, and the 90 days count from the day it is received. The 90 days follow
+  Google Project Zero's disclosure deadline, and the process is based on ISO/IEC 29147 and
+  ISO/IEC 30111.
+
 ## [0.1.0] - 2026-10-20
 
 First release of `loquitur-verify`, the offline verifier for Loquitur evidence bundles, as a
