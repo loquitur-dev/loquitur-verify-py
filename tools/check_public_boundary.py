@@ -15,7 +15,9 @@ is data, in tools/public_boundary.json: which needle lists apply, which root pat
 and the reviewed digests.
 
 What it reads: every file git tracks, because tracked files are what a publication copies; outside
-a git checkout, every file under the root less the tool caches.
+a git checkout, every file under the root less the tool caches. It does not read commit messages,
+which a publication also carries: tools/check_commit_messages.py checks those against the style
+rules, in the `dco` job of the CI.
 
 How a file is cleared. The checker reads every tracked file as UTF-8 text and searches it. A file
 that is not such text is cleared by its provenance, or by a person's review. The routes are one
