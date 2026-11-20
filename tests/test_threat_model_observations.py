@@ -60,7 +60,7 @@ from loquitur.verify.cli import main
 from loquitur.verify.trust_root import trust_registry_signing_bytes
 
 SPEC = "threat-model.md"
-HOSTILE = "7. The verifier as target — observed outcomes"
+HOSTILE = "7. The verifier as target: observed outcomes"
 OBSERVATIONS = "11. How the claims here were verified"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 ENTRY = FIXTURES / "authorization_valid_registry_entry.json"
