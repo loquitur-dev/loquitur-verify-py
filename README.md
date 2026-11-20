@@ -1,6 +1,6 @@
 # loquitur-verify-py
 
-Package status: **0.1.0 preview**.
+Package status: **0.1.1 preview**.
 
 `loquitur-verify` checks a Loquitur evidence bundle on your own machine, with no network access and
 no Loquitur service. It tells you whether the bundle is internally consistent: its files match
