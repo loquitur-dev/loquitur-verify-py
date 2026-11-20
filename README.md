@@ -31,6 +31,8 @@ registry holds the entry.
   [What it does not verify](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/README.md#what-it-does-not-verify);
   what the protocol release does not claim is section 12 of
   [`introduction.md`](https://github.com/loquitur-dev/loquitur-protocol/blob/main/docs/specification/introduction.md).
+- What may change before 1.0.0, and how a change is announced:
+  [`STABILITY.md`](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/STABILITY.md).
 <!-- lq-include-end: status -->
 
 ## How this project is built

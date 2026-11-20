@@ -46,6 +46,10 @@ a vocabulary or a vector.
 - `REUSE.toml` and `LICENSES/`: the copyright and license of every file, in the REUSE 3.3
   format, as `NOTICE` states them; no file carries a header of its own. A CI job runs
   `reuse lint`.
+- `STABILITY.md`, linked from the README: what may change before 1.0.0, how a change is
+  announced, that a breaking change gets a new protocol version and earlier vectors stay
+  published, the gates of a profile's 1.0.0, and that nothing should be used for real assets
+  before an independent review. The same text is in the four repositories.
 
 ## [0.1.0] - 2026-10-20
 
