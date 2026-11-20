@@ -85,6 +85,8 @@ a vocabulary or a vector.
   published, the gates of a profile's 1.0.0, and that nothing should be used for real assets
   before an independent review. The same text is in the four repositories.
 - `ERRATA.md`: the errata of each release, with the rule for what an erratum is.
+- `docs/maintainers/releasing.md`: a release made with the other repositories follows the order
+  that `docs/maintainers/releasing.md` of `loquitur-protocol` gives.
 
 ## [0.1.0] - 2026-10-20
 

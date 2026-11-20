@@ -168,6 +168,17 @@ stored token:
 4. Change `tests/test_release_workflow.py` in the same commit, so that the new rule is stated on
    purpose.
 
+## A release made with the other repositories
+
+A release made in step with `loquitur-protocol` and the other implementation repositories, as
+release 0.1.1 is, follows the order that
+[`docs/maintainers/releasing.md` of `loquitur-protocol`](https://github.com/loquitur-dev/loquitur-protocol/blob/main/docs/maintainers/releasing.md#releasing-the-four-repositories-together)
+gives: the four release branches are merged one after another in that order, the `siblings` jobs
+that fail until all four are merged are re-run, and only then is each repository tagged. A
+`siblings` job that fails while the default branches of the four repositories hold different
+releases is a step of that order; a failure of any other job is a defect. The heading of the
+release in `CHANGELOG.md` is dated, `## [X.Y.Z] - YYYY-MM-DD`, in the last commit before the tag.
+
 ## The tag signing key
 
 Release tags are signed with an SSH key of type Ed25519. Git signs and checks tags with SSH keys
