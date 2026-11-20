@@ -4,6 +4,16 @@ All notable changes to `loquitur-verify` are documented in this file.
 The format follows Keep a Changelog conventions; the project targets
 semantic versioning once the public API stabilizes.
 
+## [Unreleased]
+
+### Errata
+These corrections change wording only. None changes code, a schema, the reason-code catalog,
+a vocabulary or a vector.
+- `README.md`: `OFFLINE_REVIEW` means that nothing failed and a review reason holds; every
+  requested check can still be established (`report-contract.md` section 3.2). The earlier
+  sentence said the run could not establish everything requested.
+- `CONTRIBUTING.md`: pull requests are merged with *Rebase and merge* only.
+
 ## [0.1.0] - 2026-10-20
 
 First release of `loquitur-verify`, the offline verifier for Loquitur evidence bundles, as a

@@ -65,6 +65,11 @@ a push or pull request for it. `git commit -s` adds the line:
 Signed-off-by: Your Name <your.email@example.com>
 ```
 
+Pull requests, Dependabot's included, are merged with *Rebase and merge* only; merge commits
+and squash merges are not used in this repository. A merge commit carries no sign-off of its
+own, and a squash merge repeats the sign-offs of the commits it combines and adds
+`Co-authored-by` lines, so neither keeps one sign-off per commit.
+
 The sign-off certifies that the contributor wrote the change or otherwise has the right to
 submit it under the licenses of this repository. There is no separate contributor agreement.
 
