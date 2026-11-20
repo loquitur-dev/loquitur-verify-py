@@ -7,13 +7,15 @@ semantic versioning once the public API stabilizes.
 ## [0.1.1]
 
 A documentation release of the 0.1 preview. It corrects and adds text, and adds release and
-repository checks; it changes no rule, schema, reason-code catalog, vocabulary, corpus, vector
-or verifier behavior. The package version is 0.1.1; the code differs from 0.1.0 only in that
-number, which a report gives as `tool_version`, and in one docstring. `ERRATA.md` lists the
-errata of this release.
+repository checks; it changes no rule, schema, reason-code catalog, vocabulary, corpus, vector or
+verifier behavior. The package version is 0.1.1; the code of the package differs from 0.1.0 only in
+that number, which a report gives as `tool_version`, and in one docstring. `ERRATA.md` lists the
+errata of this release. `CONFORMANCE_CONSUMER.json` still names `loquitur-protocol-0.1.0` and the
+release set `loquitur-release-set-0.1.0`: release 0.1.1 of the protocol changes no normative
+artifact, and the corpus is the same.
 
 ### Errata
-These corrections change wording only. None changes code, a schema, the reason-code catalog,
+These corrections change wording only. None changes behavior, a schema, the reason-code catalog,
 a vocabulary or a vector.
 - `README.md`: `OFFLINE_REVIEW` means that nothing failed and a review reason holds; every
   requested check can still be established (`report-contract.md` section 3.2). The earlier
@@ -23,13 +25,17 @@ a vocabulary or a vector.
   cites `INTEGRITY_OFFLINE_MANIFEST_FILE_MISMATCH`, whose catalog text speaks of modified
   evidence; the verifier establishes only that the file is missing or does not match. The
   catalog text itself is unchanged in this release.
+- `CONTRIBUTING.md`: Dependabot's commits carry Dependabot's own sign-off line, whose address
+  is not that of their author, and the maintainer reads each before it is merged. The earlier
+  text said that every commit carries a sign-off matching its author.
 - `CODE_OF_CONDUCT.md`: a conduct report that involves a vulnerability goes through
   `SECURITY.md`, or through a private channel agreed with the maintainer. The earlier text
   spoke of a "secure reporting channel", which `SECURITY.md` does not offer.
 - `README.md`, "Compatibility": continuous integration runs the suite on Linux only; the
   maintainer also runs it on Windows, with no published record. The earlier text said the
   suite passes on Windows, which nothing published records.
-- `README.md`, "Installation": what the narrative asserts, that its compliance and executive
+- `README.md`, "Installation": that the narrative restates the catalog's wording, which can say
+  more than the checks establish, that its compliance and executive
   voices are assertive by design, that for a registry entry it restates the issuer's own codes,
   which the verifier does not check, and that narrative renderers are outside conformance. The
   catalog text the narrative takes is unchanged in this release.
@@ -56,7 +62,9 @@ a vocabulary or a vector.
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo
   issuer key `demo-key-1` is in the public history of `loquitur-schemas`; the key is treated
-  as compromised, is retired and must never be trusted for anything.
+  as compromised, is retired and must never be trusted for anything. The example of the
+  trust-registry schema still lists it as `active`, as release 0.1.0 published it, since a
+  documentation release changes no schema; release 0.2 is planned to list it as `revoked`.
 
 ### Added
 - `README.md`: a section "How this project is built", the same in the four repositories.
