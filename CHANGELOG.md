@@ -13,6 +13,10 @@ a vocabulary or a vector.
   requested check can still be established (`report-contract.md` section 3.2). The earlier
   sentence said the run could not establish everything requested.
 - `CONTRIBUTING.md`: pull requests are merged with *Rebase and merge* only.
+- `README.md`: for a declared file that is missing or does not match its digest, the narrative
+  cites `INTEGRITY_OFFLINE_MANIFEST_FILE_MISMATCH`, whose catalog text speaks of modified
+  evidence; the verifier establishes only that the file is missing or does not match. The
+  catalog text itself is unchanged in this release.
 
 ### Changed
 - `SECURITY.md`: the response times are set for one maintainer with no deputy; during an
