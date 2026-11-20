@@ -23,11 +23,37 @@ registry holds the entry.
   `loquitur-verify-py` repository.
 - **No independent cryptographic review of this protocol or its reference verifiers has been done
   yet.**
+- **One maintainer, AI tools.** One person maintains the project. The specification, the schemas
+  package, both reference verifiers, their tools and their tests were written by the maintainer
+  with the help of AI tools; the maintainer's own testing, the conformance corpus included, is
+  internal verification, not an audit.
 - What it leaves out is listed under
   [What it does not verify](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/README.md#what-it-does-not-verify);
   what the protocol release does not claim is section 12 of
   [`introduction.md`](https://github.com/loquitur-dev/loquitur-protocol/blob/main/docs/specification/introduction.md).
 <!-- lq-include-end: status -->
+
+## How this project is built
+
+- One person, the maintainer, maintains the protocol specification, the schemas package and the
+  two reference verifiers.
+- The specification, the schemas package, both reference verifiers, their tools and their tests
+  were written by the maintainer with the help of AI tools; the maintainer's own testing, the
+  conformance corpus included, is internal verification, not an audit.
+- The maintainer reads every change before it is merged and is responsible for it. Each commit
+  carries the maintainer's Developer Certificate of Origin sign-off, which records that
+  responsibility, and uses the no-reply address GitHub gives the maintainer's account, so that no
+  personal address is published.
+- Continuous integration runs the tests and checks of each repository on every pull request and on
+  every push to the default branch.
+- Canonical JSON is produced by third-party implementations of RFC 8785: the `rfc8785` package in
+  Python and the `canonicalize` package in TypeScript. Signature verification is compared with the
+  Wycheproof secp256k1 test vectors, and the Python verifier with secp256k1 cross vectors whose
+  verdicts were produced with `@noble/curves`.
+- The two reference verifiers are compared with each other and with the conformance corpus. The
+  maintainer wrote both of them and the corpus, so their agreement is not independent evidence.
+- No independent security or cryptographic review of the specification, the schemas package or
+  either verifier has been done.
 
 ## Start here
 
