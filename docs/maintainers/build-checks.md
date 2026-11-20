@@ -24,7 +24,7 @@ byte-identical; it prints `wheel_reproducible_ok sha256=...`. That proves the wh
 rebuilt to the same bytes. It proves nothing about a wheel built another way, which is why
 the build line above fixes the same two variables: `python -m build` without them stamps the
 current time into every archive entry and yields a different digest on every run. The digest
-of `dist/loquitur_verify-0.1.0-py3-none-any.whl` built by the line above equals the one
+of `dist/loquitur_verify-0.1.1-py3-none-any.whl` built by the line above equals the one
 `--check-reproducible` printed; built without the two variables, it differs.
 
 The sdist is not covered: two builds with both variables set do not give the same `.tar.gz`

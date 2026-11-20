@@ -4,7 +4,12 @@ All notable changes to `loquitur-verify` are documented in this file.
 The format follows Keep a Changelog conventions; the project targets
 semantic versioning once the public API stabilizes.
 
-## [Unreleased]
+## [0.1.1]
+
+A documentation release of the 0.1 preview. It corrects and adds text, and adds release and
+repository checks; it changes no rule, schema, reason-code catalog, vocabulary, corpus, vector
+or verifier behavior. The package version is 0.1.1; the code differs from 0.1.0 only in that
+number, which a report gives as `tool_version`. `ERRATA.md` lists the errata of this release.
 
 ### Errata
 These corrections change wording only. None changes code, a schema, the reason-code catalog,
@@ -50,6 +55,7 @@ a vocabulary or a vector.
   announced, that a breaking change gets a new protocol version and earlier vectors stay
   published, the gates of a profile's 1.0.0, and that nothing should be used for real assets
   before an independent review. The same text is in the four repositories.
+- `ERRATA.md`: the errata of each release, with the rule for what an erratum is.
 
 ## [0.1.0] - 2026-10-20
 
