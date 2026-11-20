@@ -43,6 +43,9 @@ a vocabulary or a vector.
 - `tools/check_commit_messages.py`, run by the `dco` job of the CI: commit messages are held to
   the commit-message rules of the style, with Dependabot's commits exempt. The public-boundary
   tool says that it does not read commit messages and names this check.
+- `REUSE.toml` and `LICENSES/`: the copyright and license of every file, in the REUSE 3.3
+  format, as `NOTICE` states them; no file carries a header of its own. A CI job runs
+  `reuse lint`.
 
 ## [0.1.0] - 2026-10-20
 
