@@ -19,11 +19,17 @@ a vocabulary or a vector.
   absence a report waits, and the 90 days count from the day it is received. The 90 days follow
   Google Project Zero's disclosure deadline, and the process is based on ISO/IEC 29147 and
   ISO/IEC 30111.
+- `README.md`: the status says that one person maintains the project and that the
+  specification, the schemas package, both reference verifiers, their tools and their tests
+  were written with the help of AI tools.
 
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo
   issuer key `demo-key-1` is in the public history of `loquitur-schemas`; the key is treated
   as compromised, is retired and must never be trusted for anything.
+
+### Added
+- `README.md`: a section "How this project is built", the same in the four repositories.
 
 ## [0.1.0] - 2026-10-20
 
