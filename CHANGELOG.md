@@ -30,6 +30,9 @@ a vocabulary or a vector.
 
 ### Added
 - `README.md`: a section "How this project is built", the same in the four repositories.
+- `README.md`: the license section says that Apache-2.0 includes a patent license, that a
+  recipient who chooses MIT does not receive it, and that the project makes no other patent
+  commitment.
 
 ## [0.1.0] - 2026-10-20
 
