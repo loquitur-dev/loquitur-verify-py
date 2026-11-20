@@ -197,7 +197,11 @@ lists for the maintainer's account, before relying on it.
    repository, with the date from which the key is no longer trusted and the fingerprint of the key.
 3. The announcement lists every release tag signed with the key, in every repository, and says
    for each whether it was made before that date.
-4. A new key replaces the old one in `allowed_signers` of every repository, in a commit that names
-   both fingerprints.
+4. A new key is added to `allowed_signers` of every repository, in a commit that names both
+   fingerprints. The old key stays in the file with the option `valid-before="YYYYMMDD"`, the date
+   from which it is no longer trusted, so that `git tag -v` still checks the tags made before that
+   date. Git compares that date with the date the tag states, which whoever signs the tag chooses,
+   so the option does not prove when a tag was made: the list of step 3 is what tells a reader
+   which tags to trust.
 5. Tags are never moved, deleted or signed again: a release whose tag is in doubt is followed by a
    new patch release signed with the new key, and the changelog says why.

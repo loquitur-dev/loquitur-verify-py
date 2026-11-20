@@ -43,9 +43,11 @@ registry holds the entry.
   were written by the maintainer with the help of AI tools; the maintainer's own testing, the
   conformance corpus included, is internal verification, not an audit.
 - The maintainer reads every change before it is merged and is responsible for it. Each commit
-  carries the maintainer's Developer Certificate of Origin sign-off, which records that
-  responsibility, and uses the no-reply address GitHub gives the maintainer's account, so that no
-  personal address is published.
+  the maintainer makes carries the maintainer's Developer Certificate of Origin sign-off, which
+  records that responsibility, and uses the no-reply address GitHub gives the maintainer's
+  account, so that no personal address is published. A commit made by Dependabot, which proposes
+  updates of pinned dependencies, carries Dependabot's own sign-off instead, and is merged only
+  after the maintainer has read it.
 - Continuous integration runs the tests and checks of each repository on every pull request and on
   every push to the default branch.
 - Canonical JSON is produced by third-party implementations of RFC 8785: the `rfc8785` package in
@@ -90,10 +92,10 @@ That installs the verifier and its two dependencies, `rfc8785` and `cryptography
 is needed only to download them when they are not already cached.
 
 The optional `narrative` extra, which adds `--narrative`, needs `loquitur-schemas`
-(`>=0.1.0,<0.2.0`): install it the same way from its own checkout, before `loquitur-verify`.
-The narrative restates, in the catalog's wording, the reason codes a run cites; it asserts
-nothing beyond the checks the report establishes. Its compliance and executive voices are
-assertive by design, and for a registry entry the codes are the issuer's own and are not checked
+(`>=0.1.0,<0.2.0`): install it the same way from its own checkout, before `loquitur-verify`. The
+narrative restates, in the catalog's wording, the reason codes a run cites. The catalog's wording
+can say more than the checks establish: see `--narrative` below. Its compliance and executive voices
+are assertive by design, and for a registry entry the codes are the issuer's own and are not checked
 by the verifier. Narrative renderers are outside conformance (`reason-codes.md` section 6).
 <!-- lq-include-end: installation -->
 

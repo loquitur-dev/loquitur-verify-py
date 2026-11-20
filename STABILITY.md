@@ -20,8 +20,9 @@ the APIs of the packages. A 0.x release does not promise that what it contains w
   (`docs/specification/compatibility-classes.json` of `loquitur-protocol`), and a semantic change
   is recorded as a change proposal in `docs/change-proposals.md` of `loquitur-protocol`.
 - Each release has release notes on its GitHub release.
-- The documentation site, docs.loquitur.dev, publishes the documentation of each release with its
-  errata.
+- The documentation site, docs.loquitur.dev, publishes the documentation of the latest release of
+  each 0.x line, with the errata of every release of that line. The text of an earlier release
+  stays at its release tag.
 
 ## Breaking changes
 
