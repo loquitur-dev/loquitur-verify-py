@@ -450,6 +450,13 @@ The grammar is section 4.1 of
 `--json`, `--pretty` and `--narrative` choose the output. The report goes to stdout, also when
 verification fails; usage errors go to stderr. No online registry is called.
 
+`--narrative` restates the reason codes of a run in the words of the reason-code catalog. For a
+file the manifest declares that is missing, or that does not match its digest, it cites
+`INTEGRITY_OFFLINE_MANIFEST_FILE_MISMATCH`, whose catalog text says that the evidence was modified
+after the receipt was issued. The verifier establishes only that a declared file is missing or
+does not match its recorded digest, not that anyone altered it or when. Narrative renderers are
+outside conformance in this version (`reason-codes.md` section 6).
+
 Exit codes, as `report-contract.md` section 4 defines them:
 
 - `0`: `OFFLINE_OK` / `PASS`;
