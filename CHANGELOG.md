@@ -37,6 +37,9 @@ a vocabulary or a vector.
 - `README.md`: the license section says that Apache-2.0 includes a patent license, that a
   recipient who chooses MIT does not receive it, and that the project makes no other patent
   commitment.
+- `allowed_signers`: the public SSH key that signs release tags, and in
+  `docs/maintainers/releasing.md` how to check a tag with it and what the maintainer does if
+  the key is compromised.
 
 ## [0.1.0] - 2026-10-20
 

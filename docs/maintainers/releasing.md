@@ -167,3 +167,37 @@ stored token:
    commit SHA on the sdist and the wheel.
 4. Change `tests/test_release_workflow.py` in the same commit, so that the new rule is stated on
    purpose.
+
+## The tag signing key
+
+Release tags are signed with an SSH key of type Ed25519. Git signs and checks tags with SSH keys
+(`gpg.format ssh`), and GitHub marks a tag verified when the key is registered as a signing key of
+the tagger's account, so checking a tag needs OpenSSH and no separate keyring. Ed25519 is the
+default key type of `ssh-keygen` since OpenSSH 9.5; its keys are short and its signatures
+deterministic.
+
+The public key is in [`allowed_signers`](../../allowed_signers) at the root of the repository, in
+the format `ssh-keygen -Y verify` reads, with the fingerprint
+`SHA256:4WAMelc+PPO06QWEHksu8jL1ws8VugHQGB9lBaq8/Fg`. The same file is in each of the four
+repositories. A tag is checked in a clone with:
+
+```bash
+git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v vX.Y.Z
+```
+
+A copy of `allowed_signers` taken from the same clone as the tag shows only that the two agree.
+Compare the fingerprint with the one in another repository of the project, or with the key GitHub
+lists for the maintainer's account, before relying on it.
+
+### If the signing key is compromised
+
+1. The maintainer removes the key from the signing keys of the GitHub account, so that GitHub no
+   longer marks tags made with it as verified.
+2. The maintainer announces the compromise on loquitur.dev and in a security advisory on each
+   repository, with the date from which the key is no longer trusted and the fingerprint of the key.
+3. The announcement lists every release tag signed with the key, in every repository, and says
+   for each whether it was made before that date.
+4. A new key replaces the old one in `allowed_signers` of every repository, in a commit that names
+   both fingerprints.
+5. Tags are never moved, deleted or signed again: a release whose tag is in doubt is followed by a
+   new patch release signed with the new key, and the changelog says why.
