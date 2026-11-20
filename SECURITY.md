@@ -65,6 +65,14 @@ and agrees a private channel for them. Do not describe a vulnerability in a publ
 - The maintainer aims to publish a fix and an advisory within 90 days of the day the report is
   received, and may agree a different date with you.
 
+These times are set for a project that one person maintains, with no one who stands in for the
+maintainer. A report that arrives while the maintainer is away waits for their return, so its
+acknowledgement and assessment can come later than the times above; the 90 days still count from
+the day the report is received. The 90 days follow the disclosure deadline of Google Project
+Zero's vulnerability disclosure policy. The steps of receiving, assessing, fixing and disclosing a
+report are based on ISO/IEC 29147 (vulnerability disclosure) and ISO/IEC 30111 (vulnerability
+handling processes); this is not a claim of conformance to either standard.
+
 ## Advisories and identifiers
 
 A confirmed vulnerability is published as a GitHub security advisory of this repository, which
