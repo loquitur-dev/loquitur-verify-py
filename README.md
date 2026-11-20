@@ -386,8 +386,9 @@ established. Root-signature verification reports in `trust_registry_root_signatu
 in the boolean `trust_registry_root_signature_verified`; with no root pinned it reports
 `NO_PINNED_TRUST_ROOT`, the boolean stays `false`, and the run returns `OFFLINE_REVIEW` rather
 than `OFFLINE_OK`. That is deliberate: a trust registry nobody vouches for is one an issuer can
-mint alongside the entry it authorizes. `OFFLINE_REVIEW` means the run could not establish
-everything requested, and `review_reasons` says why. `OFFLINE_FAIL` means a check failed or the
+mint alongside the entry it authorizes. `OFFLINE_REVIEW` means nothing failed and at
+least one review reason holds; `review_reasons` says which, and `checks_established` says which
+requested checks were established, which can be all of them (`report-contract.md` section 3.2). `OFFLINE_FAIL` means a check failed or the
 input was refused, so refused evidence never exits `0`.
 
 Revocation is of a key, not of the label it is listed under, so a key is compared as a point of
