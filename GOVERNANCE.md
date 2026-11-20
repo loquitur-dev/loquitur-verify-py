@@ -11,7 +11,8 @@ boundaries, and the distinction between public commitment material and private e
 ## Change control
 
 Changes that affect public semantics, release artifacts, schemas, generated surfaces, security
-posture, or public documentation claims require explicit review.
+posture, or public documentation claims require the maintainer's explicit review; with one
+maintainer, that review is not independent.
 
 The maintainer rejects changes that:
 

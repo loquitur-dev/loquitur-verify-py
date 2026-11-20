@@ -9,7 +9,8 @@ semantic versioning once the public API stabilizes.
 A documentation release of the 0.1 preview. It corrects and adds text, and adds release and
 repository checks; it changes no rule, schema, reason-code catalog, vocabulary, corpus, vector
 or verifier behavior. The package version is 0.1.1; the code differs from 0.1.0 only in that
-number, which a report gives as `tool_version`. `ERRATA.md` lists the errata of this release.
+number, which a report gives as `tool_version`, and in one docstring. `ERRATA.md` lists the
+errata of this release.
 
 ### Errata
 These corrections change wording only. None changes code, a schema, the reason-code catalog,
@@ -22,6 +23,26 @@ a vocabulary or a vector.
   cites `INTEGRITY_OFFLINE_MANIFEST_FILE_MISMATCH`, whose catalog text speaks of modified
   evidence; the verifier establishes only that the file is missing or does not match. The
   catalog text itself is unchanged in this release.
+- `CODE_OF_CONDUCT.md`: a conduct report that involves a vulnerability goes through
+  `SECURITY.md`, or through a private channel agreed with the maintainer. The earlier text
+  spoke of a "secure reporting channel", which `SECURITY.md` does not offer.
+- `README.md`, "Compatibility": continuous integration runs the suite on Linux only; the
+  maintainer also runs it on Windows, with no published record. The earlier text said the
+  suite passes on Windows, which nothing published records.
+- `README.md`, "Installation": what the narrative asserts, that its compliance and executive
+  voices are assertive by design, that for a registry entry it restates the issuer's own codes,
+  which the verifier does not check, and that narrative renderers are outside conformance. The
+  catalog text the narrative takes is unchanged in this release.
+- `README.md`: a passing authorization ties the bundle to a registry entry signed by an
+  authorized key; the earlier text said "a signed public commitment".
+- `README.md`: the modules `runner`, `trust_root`, `trust_registry`, `registry_link` and
+  `narrative` are provisional API whose names the maintainer intends to keep through the 0.x
+  releases. The earlier text called them "stable provisional API".
+- `GOVERNANCE.md`: the review a change needs is the maintainer's, and with one maintainer it is
+  not independent.
+- `src/loquitur/verify/narrative.py`, module docstring: without `loquitur-schemas` the renderer
+  returns an empty `VerdictNarrative`, every audience `null`, as the code does. The earlier
+  docstring said it composes a narrative without the catalog's prose. No code changes.
 
 ### Changed
 - `SECURITY.md`: the response times are set for one maintainer with no deputy; during an

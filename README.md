@@ -8,7 +8,7 @@ its manifest and its digests agree. That alone does not show that nothing change
 because whoever alters a bundle can recompute every digest in it. Given the public registry entry
 as well, it tells you whether that entry refers to this bundle; given a trust registry too, whether
 the entry was signed by an issuer key the trust registry authorizes, which is what ties the bundle
-to a signed public commitment from an authorized key. A run that reaches the evidence ends in `PASS`, `REVIEW` or `FAIL`; a run that does not,
+to a registry entry signed by an authorized key. A run that reaches the evidence ends in `PASS`, `REVIEW` or `FAIL`; a run that does not,
 because of a fault of the verifier, an unsupported version or a host failure, reports no verdict
 and exits 3, 4 or 5. Either way the report is one a program can read. It does
 not judge whether a valuation is right, who the issuer is in the real world, or whether any public
@@ -91,6 +91,10 @@ is needed only to download them when they are not already cached.
 
 The optional `narrative` extra, which adds `--narrative`, needs `loquitur-schemas`
 (`>=0.1.0,<0.2.0`): install it the same way from its own checkout, before `loquitur-verify`.
+The narrative restates, in the catalog's wording, the reason codes a run cites; it asserts
+nothing beyond the checks the report establishes. Its compliance and executive voices are
+assertive by design, and for a registry entry the codes are the issuer's own and are not checked
+by the verifier. Narrative renderers are outside conformance (`reason-codes.md` section 6).
 <!-- lq-include-end: installation -->
 
 ## 5-minute quickstart from source
@@ -541,9 +545,9 @@ loads none of them until it is used, and loads neither the narrative renderer no
 `loquitur-schemas`. The command line is also `python -m loquitur.verify`.
 
 Of the rest of the package, the modules `runner`, `trust_root`, `trust_registry`, `registry_link`
-and `narrative` are stable provisional API: their public names are kept through the 0.x releases
-unless a release says otherwise. Everything else is internal and may change before 1.0, whatever
-its name.
+and `narrative` are provisional API: the maintainer intends to keep their public names through
+the 0.x releases, and a release that changes one says so. Everything else is internal and may
+change before 1.0, whatever its name.
 
 ## Reading a bundle
 
@@ -601,8 +605,8 @@ the help of AI tools, which is internal verification and not an audit.
 
 - **Python:** 3.11 or newer (`requires-python = ">=3.11"`). Continuous integration runs the suite
   on Linux with Python 3.11 to 3.14.
-- **Platforms:** the verifier is pure Python. Continuous integration runs its suite on Linux; the
-  suite also passes on Windows locally. macOS is not tested.
+- **Platforms:** the verifier is pure Python. Continuous integration runs the suite on Linux only;
+  the maintainer also runs it on Windows, with no published record, and macOS is not tested.
 - **Dependencies:** `rfc8785` and `cryptography`; the `narrative` extra adds
   `loquitur-schemas>=0.1.0,<0.2.0`.
 - **Protocol:** release 0.1 of the Loquitur protocol, as pinned by the conformance corpus above.
