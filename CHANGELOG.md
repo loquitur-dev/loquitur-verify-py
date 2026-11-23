@@ -65,6 +65,10 @@ a vocabulary or a vector.
   default branch. The job read the head of each sibling's default branch on every run before.
   `tests/test_release_workflow.py` runs the step that names the commits and the step that
   checks them.
+- `.github/workflows/ci.yml`, the `dco` job: a commit whose author is Dependabot, matched by name
+  and address, is not held to a sign-off that matches its author, as `CONTRIBUTING.md` says of
+  Dependabot's commits; every other commit still is. `tests/test_release_workflow.py` runs the
+  step over commits it makes.
 
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo

@@ -620,11 +620,22 @@ jobs:
             commits="$head"
           fi
 
+          # Dependabot's commits carry Dependabot's own sign-off line, whose address is not their
+          # author's (CONTRIBUTING.md), so they are not held to the rule, as
+          # tools/check_commit_messages.py does not hold their messages to its rules. The author
+          # is matched by name and address together; every other commit is held to the rule.
+          dependabot="dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
           fail=0
           count=0
+          exempt=0
           for sha in $commits; do
             count=$((count + 1))
             author="$(git show -s --format='%an <%ae>' "$sha")"
+            if [ "$author" = "$dependabot" ]; then
+              exempt=$((exempt + 1))
+              echo "commit $sha by $author is Dependabot's, and is not held to the sign-off rule"
+              continue
+            fi
             if ! git show -s --format='%B' "$sha" | grep -qiF "Signed-off-by: $author"; then
               echo "::error::commit $sha by $author carries no matching Signed-off-by"
               fail=1
@@ -634,7 +645,7 @@ jobs:
             echo "Sign off with: git commit -s   (existing commit: git commit --amend -s)"
             exit 1
           fi
-          echo "DCO OK: $count commit(s) inspected, each signed off by its author"
+          echo "DCO OK: $count commit(s) inspected: $((count - exempt)) signed off by their author, $exempt by Dependabot and exempt"
           # The same commits are held to the commit-message rules of the project's style: commit
           # messages are published with the repository. Dependabot's commits are exempt.
           python3 tools/check_commit_messages.py $commits

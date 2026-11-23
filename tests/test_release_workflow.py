@@ -1037,3 +1037,88 @@ def test_the_step_after_the_checkouts_holds_each_sibling_to_the_commit_named_for
     assert moved.returncode == 1 and f"::error::{siblings[1]} is checked out at {REFS_BRANCH}" in moved.stdout
     unnamed = _run_held(tmp_path, heads, " ".join(f"{repo}={REFS_HEAD}" for repo in siblings[:2]))
     assert unnamed.returncode == 1 and f"::error::no commit was named for {siblings[2]}" in unnamed.stdout
+
+
+# The dco job holds every commit to a sign-off that matches its author, except Dependabot's,
+# whose sign-off line is Dependabot's own: the step is run over commits of a repository made here,
+# with `python3`, which runs the commit-message checker after it, stood in for.
+DCO_STEP = "Every commit must carry a Signed-off-by matching its author"
+DCO_DEPENDABOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
+DCO_PERSON = ("A Person", "person@example.invalid")
+DCO_GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def _dco_git(where: Path, *args: str, author: tuple[str, str] = DCO_PERSON, text: str | None = None) -> str:
+    env = {
+        **os.environ,
+        **DCO_GIT_ENV,
+        "GIT_AUTHOR_NAME": author[0],
+        "GIT_AUTHOR_EMAIL": author[1],
+        "GIT_COMMITTER_NAME": author[0],
+        "GIT_COMMITTER_EMAIL": author[1],
+    }
+    done = subprocess.run(["git", *args], cwd=where, env=env, input=text, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+def _run_dco(where: Path, *commits: tuple[tuple[str, str], str]) -> subprocess.CompletedProcess[str]:
+    """The dco step over ``commits``, each an author and its message, made on top of a base commit."""
+    if shutil.which("git") is None:
+        pytest.skip("no git on this host to make the commits the dco step reads")
+    repo = where / "repo"
+    repo.mkdir()
+    _dco_git(repo, "init", "-q", "-b", "main")
+    _dco_git(
+        repo,
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-F",
+        "-",
+        text=f"Start\n\nSigned-off-by: {DCO_PERSON[0]} <{DCO_PERSON[1]}>\n",
+    )
+    base = _dco_git(repo, "rev-parse", "HEAD")
+    for author, message in commits:
+        _dco_git(repo, "commit", "-q", "--allow-empty", "-F", "-", author=author, text=message)
+    head = _dco_git(repo, "rev-parse", "HEAD")
+    [step] = [step for step in _ci_jobs()["dco"]["steps"] if step.get("name") == DCO_STEP]
+    stubs = 'python3() { echo "commit-message checker run on $(($# - 1)) commit(s)"; }\n'
+    env = {
+        **DCO_GIT_ENV,
+        "BASE": base,
+        "BASE_SHA": base,
+        "HEAD_SHA": head,
+        "BEFORE": "",
+        "BEFORE_SHA": "",
+        "DEFAULT_BRANCH": "main",
+        "REF": "refs/pull/7/merge",
+        "GITHUB_REF": "refs/pull/7/merge",
+    }
+    script = where / "dco"
+    script.mkdir()
+    return _run_ci_step(f'cd "{repo.as_posix()}"\n' + stubs + step["run"], script, env)
+
+
+def _signed(subject: str, author: tuple[str, str]) -> str:
+    return f"{subject}\n\nSigned-off-by: {author[0]} <{author[1]}>\n"
+
+
+def test_the_dco_step_exempts_dependabot_and_holds_every_other_commit_to_its_sign_off(tmp_path: Path) -> None:
+    dependabot = "Bump an action\n\nSigned-off-by: dependabot[bot] <support@github.com>\n"
+    run = _run_dco(tmp_path, (DCO_DEPENDABOT, dependabot), (DCO_PERSON, _signed("Say why", DCO_PERSON)))
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert "DCO OK: 2 commit(s) inspected: 1 signed off by their author, 1 by Dependabot and exempt" in run.stdout
+    assert "commit-message checker run on 2 commit(s)" in run.stdout
+
+
+@pytest.mark.parametrize(
+    "author",
+    [DCO_PERSON, (DCO_DEPENDABOT[0], DCO_PERSON[1]), (DCO_PERSON[0], DCO_DEPENDABOT[1])],
+    ids=["a person", "Dependabot's name only", "Dependabot's address only"],
+)
+def test_the_dco_step_refuses_a_commit_without_its_author_sign_off(author: tuple[str, str], tmp_path: Path) -> None:
+    unsigned = "Bump an action\n\nSigned-off-by: dependabot[bot] <support@github.com>\n"
+    run = _run_dco(tmp_path, (DCO_PERSON, _signed("Say why", DCO_PERSON)), (author, unsigned))
+    assert run.returncode == 1, (run.stdout, run.stderr)
+    assert "carries no matching Signed-off-by" in run.stdout
+    assert "commit-message checker" not in run.stdout
