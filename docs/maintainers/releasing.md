@@ -205,8 +205,10 @@ lists for the maintainer's account, before relying on it.
 
 ### If the signing key is compromised
 
-1. The maintainer removes the key from the signing keys of the GitHub account, so that GitHub no
-   longer marks tags made with it as verified.
+1. The maintainer removes the key from the signing keys of the GitHub account, so that a new tag
+   signed with it is no longer shown as verified. GitHub keeps the verification it recorded when
+   an earlier tag or commit was pushed, so tags made before the removal may still show as
+   verified: the list of step 3 is what a reader relies on.
 2. The maintainer announces the compromise on loquitur.dev and in a security advisory on each
    repository, with the date from which the key is no longer trusted and the fingerprint of the key.
 3. The announcement lists every release tag signed with the key, in every repository, and says
