@@ -759,3 +759,281 @@ def test_a_transient_probe_failure_is_asked_again(tmp_path: Path) -> None:
     assert run.returncode == 0, (run.stdout, run.stderr)
     assert f"published={' '.join(_probed_siblings())}" in output.splitlines()
     assert attempts == len(_probed_siblings()) + 1
+
+
+def _ci_jobs() -> dict[str, Any]:
+    return _load(CI)["jobs"]
+
+
+# The siblings job of ci.yml checks each sibling out at the commit its `refs` step names: on a tag,
+# the sibling's tag of the same name, waited for while it is not there yet; on a pull request, the
+# sibling's branch of the pull request's branch name, or else its default branch; on a push to
+# main, its default branch; on a run by hand, the branch of the run's name, or else the default
+# branch. Each checkout uses that commit, and the step after them holds each to it.
+#
+# In the stubs, `git` answers `git ls-remote` for a sibling with STUB_LISTING_<sibling, with `-`
+# written `_`>, followed by STUB_TAGS_<sibling> once STUB_TAG_AFTER listings have been made; the
+# first STUB_FAILURES listings fail as an unreachable server does. The arguments of each listing
+# are kept in the file `asked`, and `sleep` keeps each pause in the file `slept`. Bash builtins only.
+REFS_STUBS = """
+git() {
+  local count=0 repo listing tags
+  if [ -f listings ]; then read -r count < listings; fi
+  echo $((count + 1)) > listings
+  echo "$*" >> asked
+  if [ "$count" -lt "${STUB_FAILURES:-0}" ]; then
+    echo "fatal: unable to access 'https://github.com/o/r.git/': The requested URL returned error: 503" >&2
+    return 128
+  fi
+  repo="${3##*/}"
+  repo="${repo%.git}"
+  listing="STUB_LISTING_${repo//-/_}"
+  tags="STUB_TAGS_${repo//-/_}"
+  printf '%s' "${!listing-}"
+  if [ "$count" -ge "${STUB_TAG_AFTER:-0}" ]; then printf '%s' "${!tags-}"; fi
+}
+sleep() { echo "$1" >> slept; }
+"""
+REFS_HEAD = "1" * 40
+REFS_BRANCH = "2" * 40
+REFS_TAG_OBJECT = "3" * 40
+REFS_TAGGED = "4" * 40
+REFS_RELEASE_BRANCH = "release-0.1.1"
+REFS_TAG = "v0.1.1"
+REFS_ANNOTATED = f"{REFS_TAG_OBJECT}\trefs/tags/{REFS_TAG}\n{REFS_TAGGED}\trefs/tags/{REFS_TAG}^{{}}\n"
+REFS_LIGHTWEIGHT = f"{REFS_TAGGED}\trefs/tags/{REFS_TAG}\n"
+
+
+def _refs_listing(*refs: tuple[str, str], head: str = REFS_HEAD) -> str:
+    """What `git ls-remote --symref` prints for a sibling whose default branch is main."""
+    return "".join(
+        f"{line}\n"
+        for line in ["ref: refs/heads/main\tHEAD", f"{head}\tHEAD", *(f"{sha}\t{name}" for name, sha in refs)]
+    )
+
+
+def _siblings_steps() -> list[dict[str, Any]]:
+    return _ci_jobs()["siblings"]["steps"]
+
+
+def _refs_step() -> dict[str, Any]:
+    [step] = [step for step in _siblings_steps() if step.get("id") == "refs"]
+    return step
+
+
+def _sibling_checkouts() -> list[tuple[int, dict[str, Any]]]:
+    return [
+        (index, step)
+        for index, step in enumerate(_siblings_steps())
+        if step.get("uses", "").startswith("actions/checkout@") and "repository" in step.get("with", {})
+    ]
+
+
+def _refs_siblings() -> list[str]:
+    return [step["with"]["path"] for _, step in _sibling_checkouts()]
+
+
+def _run_ci_step(script: str, where: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """``script`` run in ``where`` as the runner runs a bash step, with the tools beside bash first."""
+    bash = shutil.which("bash")
+    if bash is None or (sys.platform == "win32" and Path(bash).parent.name.lower() in {"windowsapps", "system32"}):
+        pytest.skip("no POSIX bash on this host to run the workflow's steps with")
+    beside = Path(bash).parent
+    if sys.platform == "win32" and (beside.parent / "usr" / "bin").is_dir():
+        beside = beside.parent / "usr" / "bin"
+    path = where / "step.sh"
+    path.write_text(script, encoding="utf-8", newline="\n")
+    return subprocess.run(
+        [bash, "--noprofile", "--norc", "-eo", "pipefail", path.as_posix()],
+        cwd=where,
+        env={**os.environ, "PATH": str(beside) + os.pathsep + os.environ.get("PATH", ""), **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _run_refs(
+    where: Path,
+    event: str,
+    ref_type: str,
+    ref_name: str,
+    head_ref: str = "",
+    listings: dict[str, str] | None = None,
+    tags: dict[str, str] | None = None,
+    failures: int = 0,
+    tag_after: int = 0,
+) -> tuple[subprocess.CompletedProcess[str], dict[str, str], list[str], list[str]]:
+    """The `refs` step, run with git answering as the stubs say: the run, its outputs, the pauses
+    and the arguments of each listing."""
+    output = where / "output"
+    output.write_text("", encoding="utf-8")
+    env = {
+        "OWNER": "owner",
+        "PUBLISHED": " ".join(_refs_siblings()),
+        "EVENT": event,
+        "REF_TYPE": ref_type,
+        "REF_NAME": ref_name,
+        "HEAD_REF": head_ref,
+        "GITHUB_OUTPUT": str(output),
+        "STUB_FAILURES": str(failures),
+        "STUB_TAG_AFTER": str(tag_after),
+    }
+    for repo in _refs_siblings():
+        key = repo.replace("-", "_")
+        env[f"STUB_LISTING_{key}"] = (listings or {}).get(repo, _refs_listing())
+        env[f"STUB_TAGS_{key}"] = (tags or {}).get(repo, "")
+    run = _run_ci_step(REFS_STUBS + _refs_step()["run"], where, env)
+    outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if line)
+    slept = (where / "slept").read_text(encoding="utf-8").split() if (where / "slept").is_file() else []
+    asked = (where / "asked").read_text(encoding="utf-8").splitlines() if (where / "asked").is_file() else []
+    return run, outputs, slept, asked
+
+
+def test_each_sibling_checkout_uses_the_commit_the_refs_step_names_and_is_held_to_it() -> None:
+    steps = _siblings_steps()
+    checkouts = _sibling_checkouts()
+    assert len(checkouts) == 3, checkouts
+    refs = steps.index(_refs_step())
+    own = [index for index, step in enumerate(steps) if step.get("uses", "").startswith("actions/checkout@")][0]
+    assert refs < own, "the commits are named after a checkout"
+    for _, step in checkouts:
+        path = step["with"]["path"]
+        assert step["with"]["repository"] == f"${{{{ github.repository_owner }}}}/{path}", step
+        assert step["with"]["ref"] == f"${{{{ steps.refs.outputs.{path} }}}}", step
+    held = steps[checkouts[-1][0] + 1]
+    assert held.get("name") == "Each sibling is checked out at the commit named for it", held
+    assert held["env"] == {
+        "PUBLISHED": "${{ steps.probe.outputs.published }}",
+        "RESOLVED": "${{ steps.refs.outputs.resolved }}",
+    }
+
+
+def test_the_refs_step_reads_the_event_through_env() -> None:
+    env = _refs_step()["env"]
+    assert env["PUBLISHED"] == "${{ steps.probe.outputs.published }}"
+    assert env["EVENT"] == "${{ github.event_name }}"
+    assert env["REF_TYPE"] == "${{ github.ref_type }}"
+    assert env["REF_NAME"] == "${{ github.ref_name }}"
+    assert env["HEAD_REF"] == "${{ github.head_ref }}"
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert _refs_step()["working-directory"] == "${{ runner.temp }}"
+
+
+@pytest.mark.parametrize("tag", [REFS_ANNOTATED, REFS_LIGHTWEIGHT], ids=["annotated", "lightweight"])
+def test_on_a_tag_each_sibling_is_read_at_its_tag_of_the_same_name(tag: str, tmp_path: Path) -> None:
+    siblings = _refs_siblings()
+    listings = {repo: _refs_listing() + tag for repo in siblings}
+    run, outputs, slept, asked = _run_refs(tmp_path, "push", "tag", REFS_TAG, listings=listings)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert all(outputs[repo] == REFS_TAGGED for repo in siblings), outputs
+    assert outputs["resolved"] == " ".join(f"{repo}={REFS_TAGGED}" for repo in siblings)
+    assert slept == []
+    assert all(line.endswith(f"HEAD refs/tags/{REFS_TAG} refs/tags/{REFS_TAG}^{{}}") for line in asked), asked
+
+
+def test_on_a_tag_a_sibling_without_the_tag_is_waited_for_and_then_fails_the_job(tmp_path: Path) -> None:
+    first = _refs_siblings()[0]
+    run, outputs, slept, _ = _run_refs(tmp_path, "push", "tag", REFS_TAG)
+    assert run.returncode == 1, (run.stdout, run.stderr)
+    assert f"::error::{first} has no tag {REFS_TAG} after 1200 seconds" in run.stdout
+    assert slept == ["30"] * 40
+    assert outputs == {}
+
+
+def test_on_a_tag_a_sibling_tag_pushed_while_the_run_waits_is_read(tmp_path: Path) -> None:
+    siblings = _refs_siblings()
+    tags = {repo: REFS_ANNOTATED for repo in siblings}
+    run, outputs, slept, _ = _run_refs(tmp_path, "push", "tag", REFS_TAG, tags=tags, tag_after=3)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert all(outputs[repo] == REFS_TAGGED for repo in siblings), outputs
+    assert slept == ["30"] * 3
+
+
+def test_a_pull_request_reads_the_sibling_branch_of_its_name_or_else_the_default_branch(tmp_path: Path) -> None:
+    first, second, third = _refs_siblings()
+    listings = {
+        first: _refs_listing((f"refs/heads/{REFS_RELEASE_BRANCH}", REFS_BRANCH)),
+        # A branch whose name only ends in the one asked for is another branch.
+        second: _refs_listing((f"refs/heads/other/{REFS_RELEASE_BRANCH}", REFS_BRANCH)),
+    }
+    run, outputs, slept, asked = _run_refs(
+        tmp_path, "pull_request", "branch", "7/merge", head_ref=REFS_RELEASE_BRANCH, listings=listings
+    )
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert (outputs[first], outputs[second], outputs[third]) == (REFS_BRANCH, REFS_HEAD, REFS_HEAD)
+    assert f"{first}: the branch {REFS_RELEASE_BRANCH}, at {REFS_BRANCH}" in run.stdout
+    assert f"{second}: the default branch main, at {REFS_HEAD}" in run.stdout
+    assert all(
+        line.endswith(f"HEAD refs/heads/{REFS_RELEASE_BRANCH} refs/heads/{REFS_RELEASE_BRANCH}^{{}}") for line in asked
+    )
+    assert slept == []
+
+
+def test_a_pull_request_never_waits_for_a_tag(tmp_path: Path) -> None:
+    run, outputs, slept, _ = _run_refs(tmp_path, "pull_request", "branch", "7/merge", head_ref=REFS_TAG)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert all(outputs[repo] == REFS_HEAD for repo in _refs_siblings()) and slept == []
+
+
+def test_a_push_to_main_reads_the_default_branch_of_every_sibling(tmp_path: Path) -> None:
+    listings = {repo: _refs_listing((f"refs/heads/{REFS_RELEASE_BRANCH}", REFS_BRANCH)) for repo in _refs_siblings()}
+    run, outputs, _, asked = _run_refs(tmp_path, "push", "branch", "main", listings=listings)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert all(outputs[repo] == REFS_HEAD for repo in _refs_siblings()), outputs
+    assert all(line.endswith(" HEAD") for line in asked), asked
+
+
+def test_a_run_by_hand_reads_the_sibling_branch_of_its_name(tmp_path: Path) -> None:
+    first = _refs_siblings()[0]
+    listings = {first: _refs_listing((f"refs/heads/{REFS_RELEASE_BRANCH}", REFS_BRANCH))}
+    run, outputs, _, _ = _run_refs(tmp_path, "workflow_dispatch", "branch", REFS_RELEASE_BRANCH, listings=listings)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert outputs[first] == REFS_BRANCH
+    assert all(outputs[repo] == REFS_HEAD for repo in _refs_siblings()[1:]), outputs
+
+
+def test_a_listing_that_keeps_failing_fails_the_job_on_any_run(tmp_path: Path) -> None:
+    first = _refs_siblings()[0]
+    run, outputs, slept, _ = _run_refs(tmp_path, "pull_request", "branch", "7/merge", head_ref="x", failures=99)
+    assert run.returncode == 1, (run.stdout, run.stderr)
+    assert f"::error::the refs of {first} could not be listed" in run.stdout
+    assert slept == ["5", "10", "20"] and outputs == {}
+
+
+def test_a_listing_that_fails_once_is_asked_again(tmp_path: Path) -> None:
+    run, outputs, slept, _ = _run_refs(tmp_path, "push", "branch", "main", failures=1)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    assert all(outputs[repo] == REFS_HEAD for repo in _refs_siblings()) and slept == ["5"]
+
+
+def test_a_sibling_that_names_no_full_commit_fails_the_job(tmp_path: Path) -> None:
+    first = _refs_siblings()[0]
+    run, _, _, _ = _run_refs(tmp_path, "push", "branch", "main", listings={first: _refs_listing(head="abc123")})
+    assert run.returncode == 1, (run.stdout, run.stderr)
+    assert f"::error::{first} named no full commit SHA" in run.stdout
+
+
+def _run_held(where: Path, heads: dict[str, str], resolved: str) -> subprocess.CompletedProcess[str]:
+    """The step after the checkouts, with `git -C <sibling> rev-parse HEAD` answering ``heads``."""
+    for repo, sha in heads.items():
+        (where / f"{repo}.head").write_text(sha + "\n", encoding="utf-8")
+    [step] = [
+        step
+        for step in _siblings_steps()
+        if step.get("name") == "Each sibling is checked out at the commit named for it"
+    ]
+    stubs = 'git() { cat "$2.head"; }\n'
+    return _run_ci_step(stubs + step["run"], where, {"PUBLISHED": " ".join(heads), "RESOLVED": resolved})
+
+
+def test_the_step_after_the_checkouts_holds_each_sibling_to_the_commit_named_for_it(tmp_path: Path) -> None:
+    siblings = _refs_siblings()
+    heads = dict.fromkeys(siblings, REFS_HEAD)
+    named = " ".join(f"{repo}={REFS_HEAD}" for repo in siblings)
+    run = _run_held(tmp_path, heads, named)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    moved = _run_held(tmp_path, {**heads, siblings[1]: REFS_BRANCH}, named)
+    assert moved.returncode == 1 and f"::error::{siblings[1]} is checked out at {REFS_BRANCH}" in moved.stdout
+    unnamed = _run_held(tmp_path, heads, " ".join(f"{repo}={REFS_HEAD}" for repo in siblings[:2]))
+    assert unnamed.returncode == 1 and f"::error::no commit was named for {siblings[2]}" in unnamed.stdout

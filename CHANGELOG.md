@@ -58,6 +58,13 @@ a vocabulary or a vector.
 - `README.md`: the status says that one person maintains the project and that the
   specification, the schemas package, both reference verifiers, their tools and their tests
   were written with the help of AI tools.
+- `.github/workflows/ci.yml`, the `siblings` job: each sibling is checked out at a full commit
+  SHA that the job names before the checkout and checks after it: on a tag, the sibling's tag of
+  the same name, waited for up to 20 minutes; on a pull request, the sibling's branch of the same
+  name as the pull request's, or else its default branch; on a push to the default branch, its
+  default branch. The job read the head of each sibling's default branch on every run before.
+  `tests/test_release_workflow.py` runs the step that names the commits and the step that
+  checks them.
 
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo
