@@ -34,9 +34,10 @@ stay published at its tag.
 ## Profiles
 
 Verification profiles, the rules for one kind of asset such as a fund's net asset value or a
-property valuation, are released separately from these repositories. A profile release stays at a
-0.x version until practitioners of its domain have reviewed it and it has been tried on real data
-from a partner. Those two conditions are gates of its 1.0.0.
+property valuation, are released separately from these repositories. Until practitioners of its
+domain have reviewed it and it has been tried on real data from a partner, a profile is released
+only as a preview, numbered `1.0.0-preview.N`. Those two conditions are gates of its 1.0.0: the
+bare version `1.0.0` is reserved for the release that meets them.
 
 ## Real assets
 
