@@ -86,7 +86,7 @@ There is no separate conduct mailbox: a conduct report reaches the maintainer th
 two channels as a security report.
 
 If a conduct report also involves a vulnerability, exploit, secret, or private evidence, use the
-security process in `SECURITY.md` or ask the maintainer for a secure reporting channel.
+security process in `SECURITY.md`, or ask the maintainer to agree a private reporting channel.
 
 ## 6. Maturity
 

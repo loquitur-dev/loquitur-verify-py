@@ -60,4 +60,9 @@ entry, and the `notes`, name what was refused:
 A directory of the bundle that the host fails to list is not refused content. Its error,
 `bundle_inventory_failed`, is a host failure: when it is the run's only error and no failure
 condition holds, the run is `HOST_FAILURE` / exit `5`, which says nothing about the evidence. A
-layer that fails on its own still makes the run `OFFLINE_FAIL` / exit `1`.
+layer that fails on its own still makes the run `OFFLINE_FAIL` / exit `1`, and so does a member of
+the manifest, P1 or envelope layer that the host fails to find in a directory it cannot list, or
+finds and fails to read: its `manifest_read_failed`, `p1_read_failed` or `envelope_read_failed`
+error refuses that layer, and a refused layer fails (`report-contract.md` section 3.1). A receipt,
+a registry entry, a trust registry or a trust-root document that the host fails to read refuses no
+layer.

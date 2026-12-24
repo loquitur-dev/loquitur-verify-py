@@ -1,6 +1,6 @@
 # loquitur-verify-py
 
-Package status: **0.1.0 preview**.
+Package status: **0.1.1 preview**.
 
 `loquitur-verify` checks a Loquitur evidence bundle on your own machine, with no network access and
 no Loquitur service. It tells you whether the bundle is internally consistent: its files match
@@ -8,7 +8,7 @@ its manifest and its digests agree. That alone does not show that nothing change
 because whoever alters a bundle can recompute every digest in it. Given the public registry entry
 as well, it tells you whether that entry refers to this bundle; given a trust registry too, whether
 the entry was signed by an issuer key the trust registry authorizes, which is what ties the bundle
-to a signed public commitment from an authorized key. A run that reaches the evidence ends in `PASS`, `REVIEW` or `FAIL`; a run that does not,
+to a registry entry signed by an authorized key. A run that reaches the evidence ends in `PASS`, `REVIEW` or `FAIL`; a run that does not,
 because of a fault of the verifier, an unsupported version or a host failure, reports no verdict
 and exits 3, 4 or 5. Either way the report is one a program can read. It does
 not judge whether a valuation is right, who the issuer is in the real world, or whether any public
@@ -23,11 +23,41 @@ registry holds the entry.
   `loquitur-verify-py` repository.
 - **No independent cryptographic review of this protocol or its reference verifiers has been done
   yet.**
+- **One maintainer, AI tools.** One person maintains the project. The specification, the schemas
+  package, both reference verifiers, their tools and their tests were written by the maintainer
+  with the help of AI tools; the maintainer's own testing, the conformance corpus included, is
+  internal verification, not an audit.
 - What it leaves out is listed under
   [What it does not verify](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/README.md#what-it-does-not-verify);
   what the protocol release does not claim is section 12 of
   [`introduction.md`](https://github.com/loquitur-dev/loquitur-protocol/blob/main/docs/specification/introduction.md).
+- What may change before 1.0.0, and how a change is announced:
+  [`STABILITY.md`](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/STABILITY.md).
 <!-- lq-include-end: status -->
+
+## How this project is built
+
+- One person, the maintainer, maintains the protocol specification, the schemas package and the
+  two reference verifiers.
+- The specification, the schemas package, both reference verifiers, their tools and their tests
+  were written by the maintainer with the help of AI tools; the maintainer's own testing, the
+  conformance corpus included, is internal verification, not an audit.
+- The maintainer reads every change before it is merged and is responsible for it. Each commit
+  the maintainer makes carries the maintainer's Developer Certificate of Origin sign-off, which
+  records that responsibility, and uses the no-reply address GitHub gives the maintainer's
+  account, so that no personal address is published. A commit made by Dependabot, which proposes
+  updates of pinned dependencies, carries Dependabot's own sign-off instead, and is merged only
+  after the maintainer has read it.
+- Continuous integration runs the tests and checks of each repository on every pull request and on
+  every push to the default branch.
+- Canonical JSON is produced by third-party implementations of RFC 8785: the `rfc8785` package in
+  Python and the `canonicalize` package in TypeScript. Signature verification is compared with the
+  Wycheproof secp256k1 test vectors, and the Python verifier with secp256k1 cross vectors whose
+  verdicts were produced with `@noble/curves`.
+- The two reference verifiers are compared with each other and with the conformance corpus. The
+  maintainer wrote both of them and the corpus, so their agreement is not independent evidence.
+- No independent security or cryptographic review of the specification, the schemas package or
+  either verifier has been done.
 
 ## Start here
 
@@ -62,7 +92,11 @@ That installs the verifier and its two dependencies, `rfc8785` and `cryptography
 is needed only to download them when they are not already cached.
 
 The optional `narrative` extra, which adds `--narrative`, needs `loquitur-schemas`
-(`>=0.1.0,<0.2.0`): install it the same way from its own checkout, before `loquitur-verify`.
+(`>=0.1.0,<0.2.0`): install it the same way from its own checkout, before `loquitur-verify`. The
+narrative restates, in the catalog's wording, the reason codes a run cites. The catalog's wording
+can say more than the checks establish: see `--narrative` below. Its compliance and executive voices
+are assertive by design, and for a registry entry the codes are the issuer's own and are not checked
+by the verifier. Narrative renderers are outside conformance (`reason-codes.md` section 6).
 <!-- lq-include-end: installation -->
 
 ## 5-minute quickstart from source
@@ -386,8 +420,9 @@ established. Root-signature verification reports in `trust_registry_root_signatu
 in the boolean `trust_registry_root_signature_verified`; with no root pinned it reports
 `NO_PINNED_TRUST_ROOT`, the boolean stays `false`, and the run returns `OFFLINE_REVIEW` rather
 than `OFFLINE_OK`. That is deliberate: a trust registry nobody vouches for is one an issuer can
-mint alongside the entry it authorizes. `OFFLINE_REVIEW` means the run could not establish
-everything requested, and `review_reasons` says why. `OFFLINE_FAIL` means a check failed or the
+mint alongside the entry it authorizes. `OFFLINE_REVIEW` means nothing failed and at
+least one review reason holds; `review_reasons` says which, and `checks_established` says which
+requested checks were established, which can be all of them (`report-contract.md` section 3.2). `OFFLINE_FAIL` means a check failed or the
 input was refused, so refused evidence never exits `0`.
 
 Revocation is of a key, not of the label it is listed under, so a key is compared as a point of
@@ -423,6 +458,13 @@ The grammar is section 4.1 of
 `--json`, `--pretty` and `--narrative` choose the output. The report goes to stdout, also when
 verification fails; usage errors go to stderr. No online registry is called.
 
+`--narrative` restates the reason codes of a run in the words of the reason-code catalog. For a
+file the manifest declares that is missing, or that does not match its digest, it cites
+`INTEGRITY_OFFLINE_MANIFEST_FILE_MISMATCH`, whose catalog text says that the evidence was modified
+after the receipt was issued. The verifier establishes only that a declared file is missing or
+does not match its recorded digest, not that anyone altered it or when. Narrative renderers are
+outside conformance in this version (`reason-codes.md` section 6).
+
 Exit codes, as `report-contract.md` section 4 defines them:
 
 - `0`: `OFFLINE_OK` / `PASS`;
@@ -432,7 +474,9 @@ Exit codes, as `report-contract.md` section 4 defines them:
 - `3`: `INTERNAL_ERROR`, a fault of the verifier;
 - `4`: `UNSUPPORTED_VERSION`, an object of a version this verifier does not support;
 - `5`: `HOST_FAILURE`, the host failed an operation on your input; it says nothing about the
-  evidence;
+  evidence. A member of the bundle that the host fails to read is not such a run: it refuses the
+  manifest, P1 or envelope layer that reads it, and the run is `OFFLINE_FAIL`, exit `1`, with the
+  host error among its errors (`report-contract.md` section 3.1);
 - `64`: usage error, with no report.
 
 A run that exits `3`, `4` or `5` reports its `status` and a `null` `verdict`: it reached no
@@ -505,9 +549,9 @@ loads none of them until it is used, and loads neither the narrative renderer no
 `loquitur-schemas`. The command line is also `python -m loquitur.verify`.
 
 Of the rest of the package, the modules `runner`, `trust_root`, `trust_registry`, `registry_link`
-and `narrative` are stable provisional API: their public names are kept through the 0.x releases
-unless a release says otherwise. Everything else is internal and may change before 1.0, whatever
-its name.
+and `narrative` are provisional API: the maintainer intends to keep their public names through
+the 0.x releases, and a release that changes one says so. Everything else is internal and may
+change before 1.0, whatever its name.
 
 ## Reading a bundle
 
@@ -531,6 +575,22 @@ Reading a directory bundle has limits an operator should know:
 - Alternate data streams are not bundle members, and are neither listed nor verified.
 - Member names resolve exactly as the directory lists them: a manifest declaring `P1.JSON` does
   not name `p1.json`, whatever the host filesystem would open.
+
+Memory and time are bounded only by the input bounds, as `threat-model.md` section 4 says, and
+within them some inputs cost much, in a directory bundle and in an archive alike:
+
+- A `manifest.json` within the 20 MiB member bound can declare tens of thousands of deeply nested
+  names, and the member-name conflict check keeps every directory each name implies. Memory and
+  time grow with the number and the depth of the names: about 1.7 GB and 30 seconds for a 6 MB
+  manifest in a 68 KB archive, measured on one machine.
+- The registry entry and the trust registry have no size bound: the 20 MiB bound applies to
+  bundle members only, and the verifier reads and parses the whole file. A 30 MB registry entry
+  cost about 900 MB and a minute of processor time.
+
+None of the hostile manifests measured gives `PASS`; a run that completes is `OFFLINE_FAIL`. The
+size of a registry entry or a trust registry decides no verdict: a valid document made large with
+whitespace is judged as the same document without it. Verify material from a party you do not trust
+in a process whose memory and time you limit, and bound the size of the documents you pass. `docs/preview-limitations.md` of `loquitur-protocol` lists the same limits.
 
 ## Signature verification
 
@@ -565,8 +625,8 @@ the help of AI tools, which is internal verification and not an audit.
 
 - **Python:** 3.11 or newer (`requires-python = ">=3.11"`). Continuous integration runs the suite
   on Linux with Python 3.11 to 3.14.
-- **Platforms:** the verifier is pure Python. Continuous integration runs its suite on Linux; the
-  suite also passes on Windows locally. macOS is not tested.
+- **Platforms:** the verifier is pure Python. Continuous integration runs the suite on Linux only;
+  the maintainer also runs it on Windows, with no published record, and macOS is not tested.
 - **Dependencies:** `rfc8785` and `cryptography`; the `narrative` extra adds
   `loquitur-schemas>=0.1.0,<0.2.0`.
 - **Protocol:** release 0.1 of the Loquitur protocol, as pinned by the conformance corpus above.
@@ -598,6 +658,11 @@ at your option. The license covers the code, the JSON documents, the test fixtur
 the tests. The Wycheproof test-vector file under `tests/vectors/` is third-party material under
 the Apache License, Version 2.0 only, as
 [`NOTICE`](https://github.com/loquitur-dev/loquitur-verify-py/blob/main/NOTICE) states.
+
+Patents: the Apache License, Version 2.0 includes a patent license from each contributor (its
+section 3). The MIT license contains no express patent license, so a recipient who chooses MIT
+does not receive that patent license. The project makes no patent commitment beyond the licenses
+themselves.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
 this repository, as defined in the Apache License, Version 2.0, is dual licensed as above, without

@@ -11,11 +11,11 @@ BUILD_CHECKS = ROOT / "docs" / "maintainers" / "build-checks.md"
 def test_package_metadata_is_a_controlled_alpha_preview_not_production() -> None:
     project = _pyproject()["project"]
     assert project["name"] == "loquitur-verify"
-    assert project["version"] == "0.1.0"
+    assert project["version"] == "0.1.1"
     # The description is the PyPI Summary: it must describe the package, not gate it.
     assert "TestPyPI" not in project["description"]
     assert "Loquitur" in project["description"]
-    assert project["dependencies"] == ["cryptography>=48.0.1,<51", "rfc8785>=0.1.4,<0.2"]
+    assert project["dependencies"] == ["cryptography>=50.0.0,<51", "rfc8785>=0.1.4,<0.2"]
     classifiers = set(project["classifiers"])
     assert "Development Status :: 3 - Alpha" in classifiers
     assert "Development Status :: 4 - Beta" not in classifiers
@@ -55,7 +55,7 @@ def test_readme_status_is_conservative_and_not_publication_ready() -> None:
     # the package does. How a release reaches an index is the release procedure's, and no gate,
     # index or readiness level of that procedure is named here.
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "Package status: **0.1.0 preview**." in text.splitlines()
+    assert "Package status: **0.1.1 preview**." in text.splitlines()
     assert "candidate" not in text
     lowered = text.lower()
     for word in ("testpypi", "publication gate", "release gate", "approved package index", "pilot"):

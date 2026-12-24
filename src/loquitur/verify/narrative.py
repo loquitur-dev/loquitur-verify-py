@@ -34,10 +34,8 @@ what lets a reader reproduce the wording from the published vocabulary.
 
 If ``loquitur-schemas`` is not installed (the verifier is intentionally
 distributable as a pure-verify tool), ``_try_load_catalog`` returns ``None`` and
-the renderer composes its narrative without catalog-derived prose. It still
-returns a ``VerdictNarrative`` and the verifier still emits the field: the
-degradation is in the richness of the text, not in the shape of the output. No
-import error reaches the caller.
+the renderer returns an empty ``VerdictNarrative``: the verifier still emits the
+field, with every audience ``null``. No import error reaches the caller.
 """
 
 from __future__ import annotations

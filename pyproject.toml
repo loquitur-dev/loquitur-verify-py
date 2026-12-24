@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loquitur-verify"
-version = "0.1.0"
+version = "0.1.1"
 description = "Offline verifier for Loquitur evidence bundles: structure, integrity, registry link and issuer authorization, with no network (preview)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,10 +24,13 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  # The secp256k1 signature check of the authorization step runs through it. >=48.0.1 is a
-  # SECURITY floor, as loquitur-schemas and loquitur-protocol pin it: wheels before it
-  # statically link an OpenSSL affected by GHSA-537c-gmf6-5ccf.
-  "cryptography>=48.0.1,<51",
+  # The secp256k1 signature check of the authorization step runs through it. >=50.0.0 is a
+  # SECURITY floor, as loquitur-schemas and loquitur-protocol pin it, the first release with
+  # no known advisory: wheels before 48.0.1 statically link an OpenSSL affected by
+  # GHSA-537c-gmf6-5ccf, and releases before 50.0.0 are affected by GHSA-m2h6-j472-rp4c and
+  # GHSA-jwv3-5hgf-82ww (X.509 verification, fixed in 49.0.0) and GHSA-g6cj-pr64-35w5 (PKCS#7
+  # decryption, fixed in 50.0.0). This verifier calls none of those three.
+  "cryptography>=50.0.0,<51",
   "rfc8785>=0.1.4,<0.2",
 ]
 
@@ -67,7 +70,7 @@ dev = [
   # that --trust-root refuses a registry a pinned root did not sign. The range is the runtime
   # one: a dependency range is one of the things a package index freezes for the life of a
   # release, and no extra may resolve a version the other Loquitur packages treat as vulnerable.
-  "cryptography>=48.0.1,<51",
+  "cryptography>=50.0.0,<51",
   # Dev-only: the property tests (tests/test_properties_*.py). Pinned exactly so that the
   # derandomized examples they draw are the same on every machine and in CI.
   "hypothesis==6.167.0",

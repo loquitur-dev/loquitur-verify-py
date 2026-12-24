@@ -125,6 +125,8 @@ jobs:
     #     docs/specification from the sibling checkout and hold this verifier to them;
     #   - the check that the verdict path attempts no network access, over the bundles of the
     #     conformance corpus loquitur-protocol pins;
+    #   - tests/test_corpus_roots.py, which reproduces every run that corpus declares, over the
+    #     archive the step before the tests extracts;
     #   - the drift tests against loquitur-verify-ts.
     #
     # The job runs in a public repository: a GITHUB_TOKEN is scoped to its own repository and
@@ -134,9 +136,22 @@ jobs:
     # when it is missing. With fewer, a test that reads an absent sibling skips and names it, and
     # the job fails on a skip that names a sibling the probe found.
     #
-    # The siblings are checked out at the head of their default branch, not at a tag matching
-    # this run, so a release run of a tag depends on their state when it runs. This job failing
-    # on a tag is fixed in the sibling and re-run; the tag is not moved.
+    # Each sibling is checked out at the commit the `refs` step names for this run, by its full
+    # SHA, and the step after the checkouts holds each checkout to that commit. The commit is:
+    #   - on a tag, which release.yml runs this workflow for, the one the sibling's tag of the
+    #     same name points at. A sibling that does not have the tag yet is asked again for up to
+    #     20 minutes, so that the tags of a release made together can be pushed one after
+    #     another; then the job fails;
+    #   - on a pull request, the head of the sibling's branch of the same name as the pull
+    #     request's branch, when the sibling has one, and otherwise the head of its default
+    #     branch. Four pull requests from branches of one name, the four of a release made
+    #     together, are so each tested against the other three;
+    #   - on a push to main, the head of the sibling's default branch;
+    #   - on a run started by hand, a dry run of release.yml, the head of the sibling's branch of
+    #     the same name when it has one, and otherwise the head of its default branch.
+    # docs/maintainers/releasing.md of loquitur-protocol gives the order of a release made with
+    # the siblings, and the runs of that order that can still read a sibling of the earlier
+    # release.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     # Every Python the documents name, 3.11 or later, up to the newest release, as in every
@@ -194,17 +209,130 @@ jobs:
             echo "all=1" >> "$GITHUB_OUTPUT"
           fi
           echo "publicly readable siblings: ${published:-none}"
+      - name: Name the commit of each sibling for this run
+        id: refs
+        # The rule of the comment above, asked of GitHub as the probe asks, outside any checkout
+        # and with prompts off, and answered with a full commit SHA for each sibling the probe
+        # found, which its checkout below uses: a sibling that moves between this step and its
+        # checkout is still read at the commit named here. A listing that fails is asked again,
+        # up to four times with a growing pause, and then fails the job: a sibling that is
+        # publicly readable and whose commit cannot be named is not skipped.
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          OWNER: ${{ github.repository_owner }}
+          PUBLISHED: ${{ steps.probe.outputs.published }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # How long a run on a tag waits for a sibling's tag of the same name, in seconds.
+          tag_wait=1200
+          case "$REF_TYPE:$EVENT" in
+            tag:*) want="refs/tags/$REF_NAME" ;;
+            *:pull_request) want="refs/heads/$HEAD_REF" ;;
+            *:push) want="" ;;
+            *) want="refs/heads/$REF_NAME" ;;
+          esac
+          if [ "$want" = refs/heads/ ]; then want=""; fi
+          # HEAD for the default branch; the ref asked for, and the commit an annotated tag names,
+          # which git lists as the tag's name followed by ^{}.
+          patterns=(HEAD)
+          if [ -n "$want" ]; then patterns+=("$want" "$want^{}"); fi
+          resolved=""
+          for repo in $PUBLISHED; do
+            waited=0
+            while :; do
+              for attempt in 1 2 3 4; do
+                status=0
+                listing="$(git ls-remote --symref "https://github.com/$OWNER/$repo.git" "${patterns[@]}" 2>ls-remote.err)" || status=$?
+                if [ "$status" -eq 0 ]; then break; fi
+                echo "listing of $repo failed (attempt $attempt of 4, exit $status): $(cat ls-remote.err)"
+                if [ "$attempt" -lt 4 ]; then sleep $((5 << (attempt - 1))); fi
+              done
+              if [ "$status" -ne 0 ]; then
+                echo "::error::the refs of $repo could not be listed, so the commit to check out is not known"
+                exit 1
+              fi
+              default=""
+              default_sha=""
+              sha=""
+              while IFS=$'\t' read -r left name; do
+                if [[ "$left" == "ref: "* ]]; then
+                  if [ "$name" = HEAD ]; then default="${left#ref: refs/heads/}"; fi
+                elif [ "$name" = HEAD ]; then
+                  default_sha="$left"
+                elif [ -n "$want" ] && [ "$name" = "$want^{}" ]; then
+                  sha="$left"
+                elif [ -n "$want" ] && [ "$name" = "$want" ] && [ -z "$sha" ]; then
+                  sha="$left"
+                fi
+              done <<< "$listing"
+              if [ -n "$sha" ]; then
+                case "$want" in
+                  refs/tags/*) where="the tag ${want#refs/tags/}" ;;
+                  *) where="the branch ${want#refs/heads/}" ;;
+                esac
+                break
+              fi
+              if [ "$REF_TYPE" = tag ]; then
+                if [ "$waited" -lt "$tag_wait" ]; then
+                  echo "$repo has no tag $REF_NAME yet; asked again in 30 seconds"
+                  sleep 30
+                  waited=$((waited + 30))
+                  continue
+                fi
+                echo "::error::$repo has no tag $REF_NAME after $tag_wait seconds, and a run on a tag reads each sibling at the same tag"
+                exit 1
+              fi
+              sha="$default_sha"
+              where="the default branch ${default:-HEAD}"
+              break
+            done
+            if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::$repo named no full commit SHA for $where"
+              exit 1
+            fi
+            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+            resolved="$resolved $repo=$sha"
+            echo "$repo: $where, at $sha"
+          done
+          echo "resolved=${resolved# }" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: loquitur-verify-py }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(format(' {0} ', steps.probe.outputs.published), ' loquitur-protocol ')
-        with: { repository: "${{ github.repository_owner }}/loquitur-protocol", path: loquitur-protocol }
+        with: { repository: "${{ github.repository_owner }}/loquitur-protocol", path: loquitur-protocol, ref: "${{ steps.refs.outputs.loquitur-protocol }}" }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(format(' {0} ', steps.probe.outputs.published), ' loquitur-schemas ')
-        with: { repository: "${{ github.repository_owner }}/loquitur-schemas", path: loquitur-schemas }
+        with: { repository: "${{ github.repository_owner }}/loquitur-schemas", path: loquitur-schemas, ref: "${{ steps.refs.outputs.loquitur-schemas }}" }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(format(' {0} ', steps.probe.outputs.published), ' loquitur-verify-ts ')
-        with: { repository: "${{ github.repository_owner }}/loquitur-verify-ts", path: loquitur-verify-ts }
+        with: { repository: "${{ github.repository_owner }}/loquitur-verify-ts", path: loquitur-verify-ts, ref: "${{ steps.refs.outputs.loquitur-verify-ts }}" }
+      - name: Each sibling is checked out at the commit named for it
+        shell: bash
+        env:
+          PUBLISHED: ${{ steps.probe.outputs.published }}
+          RESOLVED: ${{ steps.refs.outputs.resolved }}
+        run: |
+          for repo in $PUBLISHED; do
+            expected=""
+            for pair in $RESOLVED; do
+              if [ "${pair%%=*}" = "$repo" ]; then expected="${pair#*=}"; fi
+            done
+            if [ -z "$expected" ]; then
+              echo "::error::no commit was named for $repo"
+              exit 1
+            fi
+            actual="$(git -C "$repo" rev-parse HEAD)"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$repo is checked out at $actual, not at $expected, the commit named for it"
+              exit 1
+            fi
+            echo "$repo: checked out at $actual"
+          done
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with: { python-version: "${{ matrix.python-version }}" }
       - name: Install loquitur-schemas
@@ -214,6 +342,37 @@ jobs:
           python -m pip install ./loquitur-schemas
       - name: Install loquitur-verify-py
         run: python -m pip install "./loquitur-verify-py[dev]"
+      - name: Extract the conformance corpus loquitur-protocol pins
+        # The archive CONFORMANCE_LOCK.json of loquitur-protocol names, held to the digest the lock
+        # pins before anything is extracted, into the runner's scratch space. The corpus tests read
+        # it through LOQUITUR_CORPUS_ROOTS. Without loquitur-protocol nothing is extracted, and they
+        # skip naming it; where every sibling is required, they fail instead.
+        if: contains(format(' {0} ', steps.probe.outputs.published), ' loquitur-protocol ')
+        shell: bash
+        env:
+          CORPUS: ${{ runner.temp }}/corpus
+        run: |
+          python - "$CORPUS" <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          protocol = Path("loquitur-protocol")
+          lock = json.loads((protocol / "CONFORMANCE_LOCK.json").read_text(encoding="utf-8"))
+          archive = protocol / lock["artifact"]
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if digest != lock["sha256"]:
+              sys.exit(f"{archive} has the digest {digest}, not {lock['sha256']}, which CONFORMANCE_LOCK.json pins")
+          target = Path(sys.argv[1])
+          with zipfile.ZipFile(archive) as handle:
+              handle.extractall(target)
+          if not (target / "loquitur-conformance" / "vectors" / "verify.json").is_file():
+              sys.exit(f"{archive} holds no loquitur-conformance/vectors/verify.json")
+          print(f"extracted {archive}, sha256 {digest}")
+          PY
+          echo "LOQUITUR_CORPUS_ROOTS=$CORPUS/loquitur-conformance" >> "$GITHUB_ENV"
       - name: Assert the narrative and specification modules are collected, not skipped
         if: steps.probe.outputs.all == '1'
         working-directory: loquitur-verify-py
@@ -416,6 +575,36 @@ jobs:
         # one, as in the `siblings` job; in this job it is not.
         run: python tools/check_verdict_path_isolation.py
 
+  reuse:
+    # Every file carries its copyright and license, through REUSE.toml: `reuse lint` fails on a
+    # file that has neither, on a license used and not in LICENSES/, and on one there and unused.
+    # The tool is pinned, as the linters are, so that the gate changes only with a commit.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: { python-version: "3.14" }
+      - name: Install reuse (pinned)
+        run: python -m pip install reuse==5.0.2
+      - name: Every file has its copyright and license (REUSE 3.3)
+        run: reuse lint
+
+  dependency-audit:
+    # The dependencies a fresh install resolves, checked against the published advisories with
+    # pip-audit, a free tool that reads the PyPI and OSV advisory databases; no account or paid
+    # service is involved. Pinned, as the linters are, so that the gate changes only with a commit.
+    # A known advisory in a resolved dependency fails the job; an advisory published after a run
+    # is found by the next run, since nothing here runs on a schedule.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: { python-version: "3.14" }
+      - name: Install pip-audit (pinned)
+        run: python -m pip install pip-audit==2.10.1
+      - name: No known advisory in the dependencies
+        run: pip-audit --strict --progress-spinner off .
+
   dco:
     # CONTRIBUTING mandates a Developer Certificate of Origin sign-off on every commit,
     # and this job enforces it. Policy that no gate checks is satisfied by accident until
@@ -480,11 +669,22 @@ jobs:
             commits="$head"
           fi
 
+          # Dependabot's commits carry Dependabot's own sign-off line, whose address is not their
+          # author's (CONTRIBUTING.md), so they are not held to the rule, as
+          # tools/check_commit_messages.py does not hold their messages to its rules. The author
+          # is matched by name and address together; every other commit is held to the rule.
+          dependabot="dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
           fail=0
           count=0
+          exempt=0
           for sha in $commits; do
             count=$((count + 1))
             author="$(git show -s --format='%an <%ae>' "$sha")"
+            if [ "$author" = "$dependabot" ]; then
+              exempt=$((exempt + 1))
+              echo "commit $sha by $author is Dependabot's, and is not held to the sign-off rule"
+              continue
+            fi
             if ! git show -s --format='%B' "$sha" | grep -qiF "Signed-off-by: $author"; then
               echo "::error::commit $sha by $author carries no matching Signed-off-by"
               fail=1
@@ -494,4 +694,7 @@ jobs:
             echo "Sign off with: git commit -s   (existing commit: git commit --amend -s)"
             exit 1
           fi
-          echo "DCO OK: $count commit(s) inspected, each signed off by its author"
+          echo "DCO OK: $count commit(s) inspected: $((count - exempt)) signed off by their author, $exempt by Dependabot and exempt"
+          # The same commits are held to the commit-message rules of the project's style: commit
+          # messages are published with the repository. Dependabot's commits are exempt.
+          python3 tools/check_commit_messages.py $commits
