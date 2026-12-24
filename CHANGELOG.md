@@ -107,6 +107,10 @@ a vocabulary or a vector.
   `pip-audit` over the dependencies and fails on a known advisory.
 
 ### Added
+- `README.md`, "Reading a bundle", and `SECURITY.md`: the known costs within the input bounds, as
+  `docs/preview-limitations.md` of `loquitur-protocol` lists them. A manifest that declares many
+  deeply nested names costs much memory and time, and neither the registry entry nor the trust
+  registry has a size bound.
 - `README.md`: a section "How this project is built", the same in the four repositories.
 - `README.md`: the license section says that Apache-2.0 includes a patent license, that a
   recipient who chooses MIT does not receive it, and that the project makes no other patent
