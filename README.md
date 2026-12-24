@@ -587,9 +587,10 @@ within them some inputs cost much, in a directory bundle and in an archive alike
   bundle members only, and the verifier reads and parses the whole file. A 30 MB registry entry
   cost about 900 MB and a minute of processor time.
 
-No such run gives `PASS`; one that completes is `OFFLINE_FAIL`. Verify material from a party you
-do not trust in a process whose memory and time you limit, and bound the size of the documents you
-pass. `docs/preview-limitations.md` of `loquitur-protocol` lists the same limits.
+None of the hostile manifests measured gives `PASS`; a run that completes is `OFFLINE_FAIL`. The
+size of a registry entry or a trust registry decides no verdict: a valid document made large with
+whitespace is judged as the same document without it. Verify material from a party you do not trust
+in a process whose memory and time you limit, and bound the size of the documents you pass. `docs/preview-limitations.md` of `loquitur-protocol` lists the same limits.
 
 ## Signature verification
 

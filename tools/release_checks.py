@@ -9,12 +9,15 @@ the text of the version's CHANGELOG.md section, the release notes of the draft r
 refuses it by the same rule as `check`, so a section `check` passes is one `notes` prints.
 
 A section is found by one rule, the one the release workspace writes: its heading line is
-exactly `## [X.Y.Z]` or `## [X.Y.Z] - YYYY-MM-DD`, in ASCII digits.
+exactly `## [X.Y.Z]` or `## [X.Y.Z] - YYYY-MM-DD`, in ASCII digits. With `--tag` the heading must
+carry the date, a day of the calendar: the default branch carries the undated heading until the
+last commit before the tag.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import re
 import sys
 import tomllib
@@ -53,6 +56,21 @@ def changelog_problem(changelog: str, version: str) -> str | None:
     return None
 
 
+def date_problem(changelog: str, version: str) -> str | None:
+    """Why the heading of `version` cannot be released: it has no date, or one that is no calendar day."""
+    heading = next((line for line in changelog.splitlines() if is_section_heading(line, version)), None)
+    if heading is None:
+        return None
+    _, dated, day = heading.partition(" - ")
+    if not dated:
+        return f"CHANGELOG.md heading ## [{version}] carries no date; a release tag needs ## [{version}] - YYYY-MM-DD"
+    try:
+        datetime.date.fromisoformat(day)
+    except ValueError:
+        return f"CHANGELOG.md heading ## [{version}] - {day} names no calendar day"
+    return None
+
+
 def version(root: Path) -> str:
     """The version pyproject.toml declares."""
     return tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
@@ -70,9 +88,12 @@ def problems(root: Path, tag: str | None = None) -> list[str]:
         found.append(f"src/loquitur/verify/_version.py does not declare {current}")
     if tag is not None and tag != f"v{current}":
         found.append(f"the tag {tag} is not v{current}, the version in pyproject.toml")
-    changelog = changelog_problem((root / "CHANGELOG.md").read_text(encoding="utf-8"), current)
-    if changelog is not None:
-        found.append(changelog)
+    text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    found += [
+        problem
+        for problem in (changelog_problem(text, current), date_problem(text, current) if tag is not None else None)
+        if problem is not None
+    ]
     return found
 
 

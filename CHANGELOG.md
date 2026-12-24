@@ -75,6 +75,11 @@ a vocabulary or a vector.
   Dependabot's commits; every other commit still is. `tests/test_release_workflow.py` runs the
   step over commits it makes.
 
+- `tools/release_checks.py`: a release tag needs the date in the heading of its `CHANGELOG.md`
+  section, a day of the calendar; without a tag the undated heading is accepted, as before.
+- `tests/test_corpus_roots.py`: a report with no `trust_registry` member does not reproduce a
+  declared `null`.
+
 ### Fixed
 - A conformance fix. When the host fails to read a member of the manifest, P1 or envelope layer
   (`manifest_read_failed`, `p1_read_failed`, `envelope_read_failed`), for instance a file another
