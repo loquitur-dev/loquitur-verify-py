@@ -73,3 +73,17 @@ The repository must remain runnable as a standalone repository. Any dependency o
 repository must be explicit in the command or the documentation, never implicit through a path
 outside this repository. [`TEST_OWNERSHIP.md`](TEST_OWNERSHIP.md) states what this repository's
 tests own.
+
+## Dependency advisories
+
+The `dependency-audit` job of `ci.yml` runs `pip-audit` (pinned) over the dependencies a fresh install of the package resolves and fails on any
+known advisory. It reads the free PyPI and OSV advisory databases; no account or paid service is
+involved. To run it locally:
+
+```bash
+python -m pip install pip-audit==2.10.1
+pip-audit --strict .
+```
+
+The job runs on a push, on a pull request and before a release, not on a schedule, so an advisory
+published after a run is found by the next one.

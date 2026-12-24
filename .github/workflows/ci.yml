@@ -589,6 +589,22 @@ jobs:
       - name: Every file has its copyright and license (REUSE 3.3)
         run: reuse lint
 
+  dependency-audit:
+    # The dependencies a fresh install resolves, checked against the published advisories with
+    # pip-audit, a free tool that reads the PyPI and OSV advisory databases; no account or paid
+    # service is involved. Pinned, as the linters are, so that the gate changes only with a commit.
+    # A known advisory in a resolved dependency fails the job; an advisory published after a run
+    # is found by the next run, since nothing here runs on a schedule.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: { python-version: "3.14" }
+      - name: Install pip-audit (pinned)
+        run: python -m pip install pip-audit==2.10.1
+      - name: No known advisory in the dependencies
+        run: pip-audit --strict --progress-spinner off .
+
   dco:
     # CONTRIBUTING mandates a Developer Certificate of Origin sign-off on every commit,
     # and this job enforces it. Policy that no gate checks is satisfied by accident until
