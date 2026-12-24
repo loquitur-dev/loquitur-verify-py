@@ -128,9 +128,12 @@ with a run on the new image.
   code is free of defects.
 - `SHA256SUMS` sits beside the files it sums. It detects a damaged download, not a substituted
   one; the attestations are what tie the files to this workflow.
-- No reproducible-build claim is made beyond what the workflow shows: a second build of the wheel
-  on the same runner gives the same bytes. Nothing is claimed for a build on another machine, and
-  nothing for the sdist, whose two builds differ.
+- Only the wheel is reproducible, and only as far as the workflow shows: a second build of the
+  wheel on the same runner gives the same bytes. Nothing is claimed for a build on another
+  machine. The sdist is not reproducible: two builds of it from the same commit, with the same
+  fixed epoch and the same pinned backend, give different bytes. A rebuilt sdist therefore cannot
+  be checked against the released one by its digest; check the released file itself against
+  `SHA256SUMS` and its attestation.
 - The SBOM lists the environment the build job installed the wheel into, with the dependency
   versions pip resolved during that run. An install elsewhere may resolve other versions within
   the ranges `pyproject.toml` declares. The SBOM is an inventory, not a statement about
