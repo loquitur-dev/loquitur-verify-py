@@ -84,6 +84,11 @@ a vocabulary or a vector.
   declares, the link is now judged against the digest of `manifest.json` as loaded, as
   `registry-link.md` section 4 defines the manifest digest; 0.1.0 reported the link as not
   holding. Only a `manifest.json` the host fails to read leaves no manifest digest.
+- `tests/test_corpus_roots.py` holds every corpus run that declares an outcome per intake to the
+  intake of this verifier, `archive`, and compares a declared `trust_registry` of `null`, as
+  `conformance-testing.md` section 6 requires; two negative controls built from corpus runs show
+  that it reports each departure. The `siblings` CI job now extracts the conformance corpus that
+  `loquitur-protocol` pins and runs these tests over it, failing instead of skipping without it.
 
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo

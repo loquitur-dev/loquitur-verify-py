@@ -125,6 +125,8 @@ jobs:
     #     docs/specification from the sibling checkout and hold this verifier to them;
     #   - the check that the verdict path attempts no network access, over the bundles of the
     #     conformance corpus loquitur-protocol pins;
+    #   - tests/test_corpus_roots.py, which reproduces every run that corpus declares, over the
+    #     archive the step before the tests extracts;
     #   - the drift tests against loquitur-verify-ts.
     #
     # The job runs in a public repository: a GITHUB_TOKEN is scoped to its own repository and
@@ -340,6 +342,37 @@ jobs:
           python -m pip install ./loquitur-schemas
       - name: Install loquitur-verify-py
         run: python -m pip install "./loquitur-verify-py[dev]"
+      - name: Extract the conformance corpus loquitur-protocol pins
+        # The archive CONFORMANCE_LOCK.json of loquitur-protocol names, held to the digest the lock
+        # pins before anything is extracted, into the runner's scratch space. The corpus tests read
+        # it through LOQUITUR_CORPUS_ROOTS. Without loquitur-protocol nothing is extracted, and they
+        # skip naming it; where every sibling is required, they fail instead.
+        if: contains(format(' {0} ', steps.probe.outputs.published), ' loquitur-protocol ')
+        shell: bash
+        env:
+          CORPUS: ${{ runner.temp }}/corpus
+        run: |
+          python - "$CORPUS" <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          protocol = Path("loquitur-protocol")
+          lock = json.loads((protocol / "CONFORMANCE_LOCK.json").read_text(encoding="utf-8"))
+          archive = protocol / lock["artifact"]
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if digest != lock["sha256"]:
+              sys.exit(f"{archive} has the digest {digest}, not {lock['sha256']}, which CONFORMANCE_LOCK.json pins")
+          target = Path(sys.argv[1])
+          with zipfile.ZipFile(archive) as handle:
+              handle.extractall(target)
+          if not (target / "loquitur-conformance" / "vectors" / "verify.json").is_file():
+              sys.exit(f"{archive} holds no loquitur-conformance/vectors/verify.json")
+          print(f"extracted {archive}, sha256 {digest}")
+          PY
+          echo "LOQUITUR_CORPUS_ROOTS=$CORPUS/loquitur-conformance" >> "$GITHUB_ENV"
       - name: Assert the narrative and specification modules are collected, not skipped
         if: steps.probe.outputs.all == '1'
         working-directory: loquitur-verify-py
