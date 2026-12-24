@@ -22,6 +22,13 @@ skip, and each skip names the missing checkout. With `LOQUITUR_REQUIRE_SIBLINGS=
 environment, a missing sibling fails the run instead. [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md)
 shows the sibling layout.
 
+`tests/test_corpus_roots.py` reproduces every run the conformance corpus declares, over the corpus
+roots `LOQUITUR_CORPUS_ROOTS` names, separated by the host's path separator: an extraction of the
+archive that `CONFORMANCE_LOCK.json` of `loquitur-protocol` pins, whose root is the directory
+`loquitur-conformance`. Without the variable it skips, and with `LOQUITUR_REQUIRE_SIBLINGS=1` it
+fails. The `siblings` job of the CI extracts that archive, after checking its digest, and sets the
+variable.
+
 ## The README's commands
 
 `tests/test_readme_quickstart.py` reads every `loquitur-verify` command out of the README, runs
