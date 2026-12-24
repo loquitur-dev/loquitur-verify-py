@@ -13,6 +13,11 @@ content it did not read:
   its layer is refused with its ``*_read_failed`` error and the presence flags record what was
   found (bundle-objects.md section 6).
 
+A layer refused that way fails, so a run with a ``*_read_failed`` error of the manifest, P1 or
+envelope layer is OFFLINE_FAIL, exit 1, with the host error among its errors (report-contract.md
+section 3.1, rule 4 before rule 5). A host failure on a document beside the bundle, the receipt
+included, refuses no layer, and such a run is HOST_FAILURE, exit 5, unless something fails.
+
 A path at which nothing is found (no entry, a component that is not a directory, a link that
 resolves to nothing or to itself) is absence. The root marker is matched exactly in the input's
 listing, so a host that ignores letter case does not decide it.
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import json
 import os
 import subprocess
 import sys
@@ -38,6 +44,7 @@ from authorization_kit import BUNDLE, fixture_entry, fixture_trust_registry, wri
 from bundle_builder import Bundle
 
 import loquitur.verify.archive as archive
+import loquitur.verify.cli as cli
 import loquitur.verify.runner as runner
 from loquitur.verify.host_path import host_path
 from loquitur.verify.runner import verify_path
@@ -169,11 +176,13 @@ def test_a_declared_member_in_a_directory_the_host_fails_to_list_is_unread(
     with _refusing_listing(monkeypatch, lambda p: Path(p) == _host(root) / "sub") as seen:
         report = verify_path(root).to_dict()
     assert seen
+    # The declared member is unread, which refuses the manifest layer: the run fails.
     assert _surface(report) == {
-        "status": "HOST_FAILURE",
+        "status": "OFFLINE_FAIL",
         "reason": "bundle_inventory_failed",
         "errors": ["bundle_inventory_failed", "manifest_read_failed"],
     }
+    assert (report["verdict"], report["exit_code"]) == ("FAIL", 1)
 
 
 def _bundle_with_undeclared_directory(root: Path) -> Path:
@@ -240,9 +249,9 @@ def test_members_the_host_fails_to_inspect_are_unread_in_every_layer(
     assert seen
     # Each layer reports its own read failure, the receipt's at every level; none reports a
     # member as absent or as failing its contract: manifest.json is not "not a regular
-    # member" here, and the receipt is not missing.
+    # member" here, and the receipt is not missing. The refused layers fail the run.
     assert _surface(report) == {
-        "status": "HOST_FAILURE",
+        "status": "OFFLINE_FAIL",
         "reason": "bundle_inventory_failed",
         "errors": [
             "bundle_inventory_failed",
@@ -350,6 +359,137 @@ def test_a_member_the_host_fails_to_read_is_still_reported_present(
     # The flags do not depend on the level: a registry entry beside the bundle changes neither.
     assert _surface(linked)["errors"] == errors
     assert (linked["checks"]["canonical_input_present"], linked["checks"]["envelope_present"]) == (True, True)
+
+
+# The outcome of a run whose one member the host fails to read, with and without a registry entry.
+# A member of the manifest, P1 or envelope layer refuses its layer, a refused layer fails, and the
+# run is OFFLINE_FAIL, FAIL, exit 1, with the host error first (report-contract.md section 3.1, rule
+# 4 before rule 5; bundle-objects.md section 6). The receipt is a document the link reads, refuses
+# no layer, and its run is HOST_FAILURE, exit 5. Nothing is established: the host did not read
+# every document the run reads (section 3.2).
+_FAILED = ("OFFLINE_FAIL", "FAIL", 1)
+_UNREAD_MEMBER_OUTCOMES = {member: _FAILED for member in _UNREAD_MEMBER_ROWS} | {
+    "verification_receipt.json": ("HOST_FAILURE", None, 5)
+}
+
+# registry_link with a registry entry beside the bundle (registry-link.md sections 4 and 5). The
+# manifest digest is that of manifest.json as loaded, not the sidecar's content, so only a
+# manifest.json the host fails to read takes it away; a refused manifest layer otherwise leaves
+# it, and the link is judged on it. This bundle's receipt names no p1_sha256, so a P1 that was not
+# read leaves the link holding (the receipt that names one is the next test). A receipt the host
+# fails to read leaves the link with no conclusion: null.
+_UNREAD_MEMBER_LINK = {member: True for member in _UNREAD_MEMBER_ROWS} | {
+    "manifest.json": False,
+    "verification_receipt.json": None,
+}
+
+
+def _outcome(report: dict[str, Any]) -> tuple[str, str | None, int]:
+    return report["status"], report["verdict"], report["exit_code"]
+
+
+@pytest.mark.parametrize("member", sorted(_UNREAD_MEMBER_ROWS))
+def test_a_member_the_host_fails_to_read_fails_its_layer_and_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, member: str
+) -> None:
+    bundle = Bundle().seal()
+    root = bundle.write(tmp_path / "bundle")
+    entry = bundle.link_entry(tmp_path / "entry.json")
+    assert bundle.json("verification_receipt.json").get("p1_sha256") is None
+    assert verify_path(root, registry_entry_path=entry).to_dict()["checks"]["registry_link"] is True
+    errors, _refused = _UNREAD_MEMBER_ROWS[member]
+    with _refusing_read_of(monkeypatch, root / member) as seen:
+        offline = verify_path(root).to_dict()
+        linked = verify_path(root, registry_entry_path=entry).to_dict()
+    assert seen
+    for report in (offline, linked):
+        assert _outcome(report) == _UNREAD_MEMBER_OUTCOMES[member]
+        assert _surface(report)["reason"] == errors[0]
+        assert _surface(report)["errors"] == errors
+        assert report["checks_established"] == []
+        assert report["review_reasons"] == []
+    assert offline["checks"]["registry_link"] is None
+    assert linked["checks"]["registry_link"] is _UNREAD_MEMBER_LINK[member]
+
+
+@pytest.mark.parametrize("member", ["p1.json", "p1.sha256", "canonical_input.json"])
+def test_a_receipt_naming_p1_sha256_is_held_to_a_p1_the_host_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, member: str
+) -> None:
+    """registry-link.md section 3, receipt_p1_sha256: a P1 that was not read, or whose sidecar was
+    not read, has no digest, and a value the receipt names does not hold against it. A canonical
+    input the host fails to read leaves the digest of a P1 that satisfied its contract, its size
+    bound and its sidecar, "whatever its canonical input (ih) check found"."""
+    bundle = Bundle().seal()
+    bundle.edit(
+        "verification_receipt.json", lambda r: r.update(p1_sha256="sha256:" + bundle.members["p1.sha256"].decode())
+    )
+    bundle.seal()
+    root = bundle.write(tmp_path / "bundle")
+    entry = bundle.link_entry(tmp_path / "entry.json")
+    assert _outcome(verify_path(root, registry_entry_path=entry).to_dict()) == ("OFFLINE_OK", "PASS", 0)
+    with _refusing_read_of(monkeypatch, root / member) as seen:
+        linked = verify_path(root, registry_entry_path=entry).to_dict()
+    assert seen
+    assert _outcome(linked) == _FAILED
+    assert _surface(linked)["errors"] == ["manifest_read_failed", "p1_read_failed"]
+    assert linked["checks"]["registry_link"] is (member == "canonical_input.json")
+
+
+def _unreadable_with_content_failure(bundle: Bundle) -> dict[str, tuple[Bundle, str, list[str]]]:
+    """Runs pairing a member the host fails to read with refused or failing content."""
+    manifest_not_json = Bundle().seal()
+    manifest_not_json.members["manifest.json"] = b"{"
+    envelope_not_json = Bundle().seal()
+    envelope_not_json.members["envelope_env1.json"] = b"{"
+    p1_mismatch = Bundle().seal()
+    p1_mismatch.members["p1.sha256"] = b"0" * 64
+    return {
+        # bundle-objects.md section 6, the two examples: neither row masks the other.
+        "manifest.json not strict JSON, manifest.sha256 unread": (
+            manifest_not_json,
+            "manifest.sha256",
+            ["manifest_verification_failed", "manifest_read_failed"],
+        ),
+        "envelope_env1.json not strict JSON, envelope.sha256 unread": (
+            envelope_not_json,
+            "envelope.sha256",
+            ["envelope_verification_failed", "envelope_read_failed"],
+        ),
+        # A failing layer beside a refused one: the failure carries no error, the read does.
+        "p1.sha256 does not match, envelope.sha256 unread": (p1_mismatch, "envelope.sha256", ["envelope_read_failed"]),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_unreadable_with_content_failure(Bundle())))
+def test_a_member_the_host_fails_to_read_beside_a_content_failure_fails_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    bundle, member, errors = _unreadable_with_content_failure(Bundle())[case]
+    root = bundle.write(tmp_path / "bundle")
+    entry = Bundle().seal().link_entry(tmp_path / "entry.json")
+    with _refusing_read_of(monkeypatch, root / member) as seen:
+        reports = [verify_path(root).to_dict(), verify_path(root, registry_entry_path=entry).to_dict()]
+    assert seen
+    for report in reports:
+        assert _outcome(report) == _FAILED
+        assert _surface(report)["errors"] == errors
+        assert report["checks_established"] == []
+
+
+def test_the_command_line_exits_1_for_a_member_the_host_fails_to_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bundle = Bundle().seal()
+    root = bundle.write(tmp_path / "bundle")
+    entry = bundle.link_entry(tmp_path / "entry.json")
+    for member, code in (("manifest.json", 1), ("verification_receipt.json", 5)):
+        for extra in ([], ["--registry-entry", str(entry)]):
+            capsys.readouterr()
+            with _refusing_read_of(monkeypatch, root / member):
+                exit_code = cli.main([str(root), *extra, "--json"])
+            report = json.loads(capsys.readouterr().out)
+            assert (exit_code, report["exit_code"]) == (code, code), (member, extra)
 
 
 def test_an_absent_member_stays_absent_beside_a_member_the_host_fails_to_read(
@@ -655,7 +795,10 @@ def test_the_listing_failures_made_real_on_this_host(tmp_path: Path, target: str
         else:
             pytest.skip("this host still lists the directory (a privileged user), so the case is not made")
         report = verify_path(root).to_dict()
-        assert (report["status"], [error["code"] for error in report["errors"]]) == ("HOST_FAILURE", errors)
+        # A declared member left unread refuses the manifest layer and fails the run; a listing
+        # failure that leaves no member unread is the host's alone.
+        status = "OFFLINE_FAIL" if "manifest_read_failed" in errors else "HOST_FAILURE"
+        assert (report["status"], [error["code"] for error in report["errors"]]) == (status, errors)
     finally:
         restore()
 

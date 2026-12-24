@@ -502,6 +502,29 @@ def manifest_canonical_sha256(manifest: dict[str, Any]) -> str:
         raise ManifestVerificationError(f"manifest_canonicalize_failed:{type(exc).__name__}") from exc
 
 
+def loaded_manifest(bundle_root: Path) -> tuple[dict[str, Any], str] | None:
+    """The manifest as loaded and its canonical digest, or None when the bundle has no manifest digest.
+
+    For a manifest layer that did not complete. registry-link.md section 4: the manifest digest is
+    that of manifest.json as the verifier loaded it, not the content of manifest.sha256, and there is
+    none when manifest.json or manifest.sha256 is not a regular member, or manifest.json cannot be
+    loaded or canonicalized. Neither the sidecar's content nor a declared member is read here, so a
+    host failure on either, which refuses the manifest layer, leaves the digest of a manifest.json
+    that loads; a host failure on manifest.json itself leaves none. A sidecar the host fails to
+    inspect is not found to be other than a regular member, and does not take the digest away.
+    """
+    try:
+        if not member_is_file(bundle_root, "manifest.sha256"):
+            return None
+    except OSError:
+        pass
+    try:
+        manifest = read_manifest(bundle_root)
+        return manifest, manifest_canonical_sha256(manifest)
+    except (ManifestVerificationError, OSError):
+        return None
+
+
 def verify_manifest(
     bundle_root: Path, *, inventory: BundleInventory | None = None, inventory_error: str | None = None
 ) -> ManifestVerificationResult:
