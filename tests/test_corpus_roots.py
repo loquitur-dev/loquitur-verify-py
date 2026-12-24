@@ -91,7 +91,8 @@ def surface(report: dict) -> dict:
         "exit_code": report.get("exit_code"),
         "reason": outcome.get("reason"),
         "errors": [error.get("code") for error in report.get("errors") or []],
-        "trust_registry": report.get("trust_registry"),
+        # A report always carries the member, so one that lacks it is not one that says null.
+        "trust_registry": report.get("trust_registry", "absent"),
         "checks_requested": report.get("checks_requested"),
         "checks_established": report.get("checks_established"),
         "review_reasons": report.get("review_reasons"),
@@ -118,8 +119,8 @@ def differences(expected: dict, actual: dict) -> list[str]:
     # A declared null is part of the compared surface (conformance-testing.md section 6 item 1):
     # null is reproduced by null alone, and an object by an object with the declared statuses.
     declared, reported = expected["trust_registry"], actual["trust_registry"]
-    if declared is None or reported is None:
-        if declared is not reported:
+    if not isinstance(declared, dict) or not isinstance(reported, dict):
+        if declared != reported:
             found.append(f"trust_registry is {reported!r}, declared {declared!r}")
         return found
     for member, value in declared.items():
@@ -276,6 +277,11 @@ def test_a_declared_null_trust_registry_is_compared_and_an_object_is_not_null(tm
     assert differences({"trust_registry": None}, {**surface(report), "trust_registry": {}})
     assert differences({"trust_registry": None}, {**surface(report), "trust_registry": {"authorization_status": "X"}})
     assert not differences({}, {**surface(report), "trust_registry": {"authorization_status": "X"}})
+    # A report without the member does not reproduce a declared null, nor a declared object.
+    lacking = surface({key: value for key, value in report.items() if key != "trust_registry"})
+    assert differences({"trust_registry": None}, lacking)
+    assert differences({"trust_registry": {"authorization_status": None}}, lacking)
+    assert not differences({"trust_registry": None}, surface(report))
 
 
 def test_a_run_declared_per_intake_is_held_to_this_verifiers_intake(tmp_path: Path) -> None:

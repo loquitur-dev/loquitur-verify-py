@@ -17,8 +17,9 @@ hand. Nothing in this repository publishes a release, and nothing uploads to a p
   tag, an unsigned one, and one GitHub does not mark verified.
 - It points at a commit of the default branch, whose `pyproject.toml` and
   `src/loquitur/verify/_version.py` declare `X.Y.Z`, and whose `CHANGELOG.md` has a section
-  headed by the line `## [X.Y.Z]` or `## [X.Y.Z] - YYYY-MM-DD`, with text under it: the section
-  is the release notes.
+  headed by the line `## [X.Y.Z] - YYYY-MM-DD`, a day of the calendar, with text under it: the
+  section is the release notes. The default branch carries the undated heading `## [X.Y.Z]` until
+  the last commit before the tag; `tools/release_checks.py check` refuses it with `--tag`.
 - A pushed release tag is never moved or deleted. A mistake is fixed by a new version.
 
 ## What the workflow does

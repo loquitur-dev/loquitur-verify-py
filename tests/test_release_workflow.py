@@ -602,11 +602,16 @@ def test_the_tag_check_stops_the_run_on_a_tag_it_refuses(
 
 
 @pytest.mark.parametrize(
-    ("event", "tag", "passes"),
-    [("push", "v0.1.0", True), ("push", "v0.1.1", False), ("workflow_dispatch", "main", True)],
+    ("event", "tag", "heading", "passes"),
+    [
+        ("push", "v0.1.0", "## [0.1.0] - 2026-10-20", True),
+        ("push", "v0.1.1", "## [0.1.0] - 2026-10-20", False),
+        ("push", "v0.1.0", "## [0.1.0]", False),
+        ("workflow_dispatch", "main", "## [0.1.0]", True),
+    ],
 )
 def test_the_version_check_stops_the_run_on_a_version_it_refuses(
-    event: str, tag: str, passes: bool, tmp_path: Path
+    event: str, tag: str, heading: str, passes: bool, tmp_path: Path
 ) -> None:
     tree = tmp_path / "tree"
     (tree / "tools").mkdir(parents=True)
@@ -614,7 +619,7 @@ def test_the_version_check_stops_the_run_on_a_version_it_refuses(
     shutil.copyfile(ROOT / "tools" / "release_checks.py", tree / "tools" / "release_checks.py")
     (tree / "pyproject.toml").write_text('[project]\nversion = "0.1.0"\n', encoding="utf-8")
     (tree / "src/loquitur/verify/_version.py").write_text('__version__ = "0.1.0"\n', encoding="utf-8")
-    (tree / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n\n- first\n", encoding="utf-8")
+    (tree / "CHANGELOG.md").write_text(f"# Changelog\n\n{heading}\n\n- first\n", encoding="utf-8")
     output = tmp_path / "output"
     output.write_text("", encoding="utf-8")
     stubs = f'python() {{ "{Path(sys.executable).as_posix()}" "$@"; }}'

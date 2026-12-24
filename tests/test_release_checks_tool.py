@@ -50,7 +50,8 @@ def test_the_heading_of_a_version_is_found_in_both_forms(heading: str, tmp_path:
     assert release_checks.is_section_heading(heading, "0.1.0")
     root = _tree(tmp_path, heading)
     assert release_checks.problems(root) == []
-    assert release_checks.problems(root, tag="v0.1.0") == []
+    undated = ["CHANGELOG.md heading ## [0.1.0] carries no date; a release tag needs ## [0.1.0] - YYYY-MM-DD"]
+    assert release_checks.problems(root, tag="v0.1.0") == ([] if " - " in heading else undated)
     assert release_checks.section((root / "CHANGELOG.md").read_text(encoding="utf-8"), "0.1.0") == "- first"
 
 
@@ -67,13 +68,22 @@ def test_a_section_with_no_text_is_refused_by_the_check(heading: str, tmp_path: 
     root = _tree(tmp_path, heading)
     (root / "CHANGELOG.md").write_text(f"# Changelog\n\n{heading}\n\n## [0.0.9]\n\n- older\n", encoding="utf-8")
     assert release_checks.problems(root) == ["CHANGELOG.md has no text under ## [0.1.0]"]
-    assert release_checks.problems(root, tag="v0.1.0") == ["CHANGELOG.md has no text under ## [0.1.0]"]
+    assert release_checks.problems(root, tag="v0.1.0")[0] == "CHANGELOG.md has no text under ## [0.1.0]"
 
 
 def test_a_tag_other_than_the_version_is_refused(tmp_path: Path) -> None:
-    root = _tree(tmp_path, "## [0.1.0]")
+    root = _tree(tmp_path, "## [0.1.0] - 2026-10-20")
     assert release_checks.problems(root, tag="v0.1.1") == [
         "the tag v0.1.1 is not v0.1.0, the version in pyproject.toml"
+    ]
+
+
+@pytest.mark.parametrize("day", ["2026-02-30", "2026-13-01", "2026-00-10", "0000-01-01"])
+def test_a_tag_needs_a_day_of_the_calendar(day: str, tmp_path: Path) -> None:
+    root = _tree(tmp_path, f"## [0.1.0] - {day}")
+    assert release_checks.problems(root) == []
+    assert release_checks.problems(root, tag="v0.1.0") == [
+        f"CHANGELOG.md heading ## [0.1.0] - {day} names no calendar day"
     ]
 
 
