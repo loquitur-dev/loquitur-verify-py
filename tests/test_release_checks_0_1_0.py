@@ -15,7 +15,7 @@ def test_package_metadata_is_a_controlled_alpha_preview_not_production() -> None
     # The description is the PyPI Summary: it must describe the package, not gate it.
     assert "TestPyPI" not in project["description"]
     assert "Loquitur" in project["description"]
-    assert project["dependencies"] == ["cryptography>=48.0.1,<51", "rfc8785>=0.1.4,<0.2"]
+    assert project["dependencies"] == ["cryptography>=50.0.0,<51", "rfc8785>=0.1.4,<0.2"]
     classifiers = set(project["classifiers"])
     assert "Development Status :: 3 - Alpha" in classifiers
     assert "Development Status :: 4 - Beta" not in classifiers
