@@ -369,6 +369,59 @@ def test_an_escaped_invisible_character_and_visible_neighbours_are_cleared(tmp_p
     assert checker.check(root) == []
 
 
+# Personal data and credentials by their shape, each assembled from fragments as the needles are.
+SHAPED = {
+    "a path under a user's home directory": [
+        "".join(("C:", "\\Users", "\\jdoe\\x")),
+        "".join(("C:/", "Users/", "jdoe/x")),
+        "".join(("/ho", "me/", "jdoe/x")),
+        "".join(("/Us", "ers/", "jdoe/x")),
+    ],
+    "an email address": [
+        "".join(("jdoe", "@", "mail.example-provider.org")),
+        "".join(("x@", "example.com.", "evil.org")),
+    ],
+    "a token in the form of a common service": [
+        "".join(("gh", "p_", "a" * 36)),
+        "".join(("github", "_pat_", "a" * 22)),
+        "".join(("AK", "IA", "ABCDEFGHIJKLMNOP")),
+        "".join(("xo", "xb-", "1234567890-abc")),
+        "".join(("np", "m_", "a" * 36)),
+        "".join(("AI", "za", "b" * 35)),
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"), [(kind, value) for kind, values in SHAPED.items() for value in values], ids=repr
+)
+def test_personal_data_or_a_credential_by_its_shape_is_named_without_its_value(
+    tmp_path: Path, kind: str, value: str
+) -> None:
+    root = _tree(tmp_path, files={"docs/note.md": ("first line\nsee " + value + " here\n").encode()})
+    failures = checker.check(root)
+    assert failures == [f"{kind} at docs/note.md:2; it is not published, write a placeholder"]
+    assert value not in failures[0]
+
+
+def test_published_and_example_addresses_and_other_paths_are_cleared(tmp_path: Path) -> None:
+    content = "\n".join(
+        sorted(checker.PUBLISHED_ADDRESSES)
+        + [
+            "person@example.invalid",
+            "your.email@example.com",
+            "a@b.example",
+            "a@c.test",
+            "https://api.github.com/users/anyone",
+            "/home/<user>/x and C:/Users/<user>/x",
+            "typescript@5.9.3, @noble/curves, actions/checkout@v7",
+            "/usr/local/bin and tools/home/x",
+        ]
+    )
+    root = _tree(tmp_path, files={"docs/note.md": content.encode()})
+    assert checker.check(root) == []
+
+
 def _own_config() -> dict:
     """This repository's configuration, the rows the tests below plant against."""
     return json.loads((ROOT / "tools/public_boundary.json").read_text(encoding="utf-8"))

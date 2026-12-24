@@ -72,13 +72,23 @@ there. A CHANGELOG records past states and is not read for citations; the title 
 is a name, not a citation a reader looks up, and is not read either; nor are the members of the
 corpus archive, which are data.
 
+And no tracked text file holds, by its shape, personal data or a credential: an email address other
+than the addresses a publication carries on purpose (PUBLISHED_ADDRESSES below) and those of the
+domains reserved for examples and tests (RFC 2606 and RFC 6761); a path under a user's home
+directory, on Windows or POSIX; or a token in the form of a common service (GitHub, AWS, Slack,
+npm, PyPI, Google). A finding names the kind, the file and the line, never the value, so that a
+log of the run does not repeat it. tools/check_commit_messages.py holds commit messages to the same
+shapes.
+
 Every needle below is assembled from fragments: this file is scanned like every other, so a needle
-spelled out here would make the tool its own finding.
+spelled out here would make the tool its own finding. The shapes are patterns whose own text does
+not match them.
 
 What the needle search is. It is a literal substring check over the needles below. It does not find
 a needle spelled another way or assembled at run time from fragments, as this file assembles its
-own, a needle split across string literals that are joined when the code runs, a local path, or a
-name it has no row for. It is one control, not a guarantee.
+own, a needle split across string literals that are joined when the code runs, or a name it has no
+row for. The shape search finds only the forms it names: a local path outside a home directory, a
+personal name, or a credential of another form, passes it. Each is one control, not a guarantee.
 
 Exit codes: 0 cleared, 1 a finding.
 """
@@ -192,6 +202,43 @@ NEEDLE_LISTS = {
 CASE_SENSITIVE_NEEDLES = frozenset({"".join(("canonica", 'l_input":'))})
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+# The addresses a publication carries on purpose: the maintainer's GitHub no-reply address, which
+# signs the commits and is in allowed_signers; Dependabot's author address and the address of its
+# sign-off line; and the project's reporting address, which SECURITY.md gives.
+PUBLISHED_ADDRESSES = frozenset(
+    {
+        "159710238+anvendev@users.noreply.github.com",
+        "49699333+dependabot[bot]@users.noreply.github.com",
+        "support@github.com",
+        "security@loquitur.dev",
+    }
+)
+# The domains reserved for examples and tests, RFC 2606 and RFC 6761: an address there reaches no one.
+_EXAMPLE_DOMAIN = re.compile(
+    r"(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$", re.IGNORECASE
+)
+_EMAIL = re.compile(r"(?<![\w.%+\-\[\]])([\w.%+\-\[\]]+)@((?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,})\b")
+# Personal data and credentials by their shape, each a kind and its pattern. An email address is a
+# finding unless email_published allows it.
+SHAPES = (
+    ("an email address", _EMAIL),
+    (
+        "a path under a user's home directory",
+        re.compile(
+            r"(?i:\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+[^\\/\s\"'`<>*]+)"
+            r"|(?<![\w.~])/(?:home|Users)/[^/\s\"'`<>*]+"
+        ),
+    ),
+    (
+        "a token in the form of a common service",
+        re.compile(
+            r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+            r"|xox[abprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{16,}"
+            r"|AIza[0-9A-Za-z_-]{35})"
+        ),
+    ),
+)
 
 # What prints as nothing, the readable controls aside (tab, line feed, carriage return): the
 # categories below, every space but U+0020, Default_Ignorable_Code_Point (Unicode
@@ -409,6 +456,32 @@ def invisible_failures(label: str, text: str) -> list[str]:
         for number, line in enumerate(text.split(chr(10)), start=1)
         for column, character in enumerate(line, start=1)
         if invisible(ord(character))
+    ]
+
+
+def email_published(match: re.Match[str]) -> bool:
+    """Whether the address ``match`` found is one a publication carries on purpose."""
+    return match.group(0).lower() in PUBLISHED_ADDRESSES or bool(_EXAMPLE_DOMAIN.search(match.group(2)))
+
+
+def shape_findings(text: str) -> list[tuple[str, int]]:
+    """The kind and the line number of each shape of personal data or credential ``text`` holds."""
+    found: list[tuple[str, int]] = []
+    for number, line in enumerate(text.split(chr(10)), start=1):
+        for kind, pattern in SHAPES:
+            matches = pattern.finditer(line)
+            if kind == "an email address":
+                matches = (match for match in matches if not email_published(match))
+            if any(True for _ in matches):
+                found.append((kind, number))
+    return found
+
+
+def shape_failures(label: str, text: str) -> list[str]:
+    """One finding per kind and line of ``text``; ``label`` names the file. The value is not repeated."""
+    return [
+        f"{kind} at {label}:{number}; it is not published, write a placeholder"
+        for kind, number in shape_findings(text)
     ]
 
 
@@ -724,6 +797,7 @@ def check(root: Path) -> list[str]:
         if not binary:
             texts[rel] = text
             failures += invisible_failures(rel, text)
+            failures += shape_failures(rel, text)
         failures += clearing.clear("file", rel, blob, own)
     failures += clearing.unused()
     failures += citation_failures(root, files, texts)

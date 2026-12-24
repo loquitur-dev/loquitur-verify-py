@@ -90,3 +90,23 @@ def test_only_dependabots_name_and_address_together_are_exempt(tmp_path: Path) -
         )
         got[label] = run.returncode
     assert got == {label: expected for label, (_n, _e, expected) in cases.items()}
+
+
+def test_personal_data_or_a_credential_by_its_shape_is_a_finding() -> None:
+    """Each value is assembled from fragments, because the public-boundary tool scans this file."""
+    cases = {
+        "an email address": "".join(("Reported by jdoe", "@", "mail.example-provider.org.")),
+        "a path under a user's home directory": "".join(("Run from C:", "\\Users", "\\jdoe\\repo.")),
+        "a token in the form of a common service": "".join(("The token gh", "p_", "a" * 36, ".")),
+    }
+    for kind, body in cases.items():
+        found = check.problems(message("Say what the check reads", body))
+        assert found == [f"a line carries {kind}"], (kind, found)
+        assert all(body not in problem for problem in found)
+
+
+def test_a_sign_off_may_carry_its_author_address_and_published_addresses_are_cleared() -> None:
+    personal = "".join(("Signed-off-by: A Person <jdoe", "@", "mail.example-provider.org>"))
+    assert check.problems(message("Say what the check reads", trailers=personal)) == []
+    body = "Signed off as support@github.com; reports go to security@loquitur.dev."
+    assert check.problems(message("Say what the check reads", body)) == []

@@ -111,8 +111,15 @@ a vocabulary or a vector.
   `docs/maintainers/releasing.md` how to check a tag with it and what the maintainer does if
   the key is compromised.
 - `tools/check_commit_messages.py`, run by the `dco` job of the CI: commit messages are held to
-  the commit-message rules of the style, with Dependabot's commits exempt. The public-boundary
-  tool says that it does not read commit messages and names this check.
+  the commit-message rules of the style, with Dependabot's commits exempt, Dependabot matched by
+  name and address together, and to the shapes of personal data and credentials below. The
+  public-boundary tool says that it does not read commit messages and names this check.
+- The public-boundary tool holds every tracked text file to the shapes of personal data and
+  credentials: an email address other than the maintainer's GitHub no-reply address,
+  Dependabot's addresses, the project's reporting address and those of the domains reserved for
+  examples and tests; a path under a user's home directory; and a token in the form of a common
+  service (GitHub, AWS, Slack, npm, PyPI, Google). A finding names the kind, the file and the
+  line, never the value.
 - `REUSE.toml` and `LICENSES/`: the copyright and license of every file, in the REUSE 3.3
   format, as `NOTICE` states them; no file carries a header of its own. A CI job runs
   `reuse lint`.
