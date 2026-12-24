@@ -52,6 +52,10 @@ a vocabulary or a vector.
   docstring said it composes a narrative without the catalog's prose. No code changes.
 
 ### Changed
+- `docs/maintainers/releasing.md`, "What is not claimed": only the wheel is reproducible. Two
+  builds of the sdist from the same commit, with the same fixed epoch and pinned backend, give
+  different bytes, so a rebuilt sdist cannot be checked against the released one by its digest;
+  the released file is checked against `SHA256SUMS` and its attestation.
 - `SECURITY.md`: the response times are set for one maintainer with no deputy; during an
   absence a report waits, and the 90 days count from the day it is received. The 90 days follow
   Google Project Zero's disclosure deadline, whose policy page is linked with the date it was
