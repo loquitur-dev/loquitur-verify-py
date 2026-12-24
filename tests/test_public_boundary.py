@@ -376,10 +376,16 @@ SHAPED = {
         "".join(("C:/", "Users/", "jdoe/x")),
         "".join(("/ho", "me/", "jdoe/x")),
         "".join(("/Us", "ers/", "jdoe/x")),
+        "".join(("/c/Us", "ers/", "jdoe/x")),
+        "".join(("/mnt/c/Us", "ers/", "jdoe/x")),
+        "".join(("/cygdrive/d/us", "ers/", "jdoe/x")),
     ],
     "an email address": [
         "".join(("jdoe", "@", "mail.example-provider.org")),
         "".join(("x@", "example.com.", "evil.org")),
+        "".join(("jdoe", "@", "example-provider.md")),
+        "".join(("jdoe", "@", "b\u00fccher.example-provider.de")),
+        "".join(("jdoe", "@", "provider.xn--", "p1ai")),
     ],
     "a token in the form of a common service": [
         "".join(("gh", "p_", "a" * 36)),
@@ -388,6 +394,7 @@ SHAPED = {
         "".join(("xo", "xb-", "1234567890-abc")),
         "".join(("np", "m_", "a" * 36)),
         "".join(("AI", "za", "b" * 35)),
+        "".join(("TOKEN_gh", "p_", "a" * 36)),
     ],
 }
 
@@ -416,6 +423,7 @@ def test_published_and_example_addresses_and_other_paths_are_cleared(tmp_path: P
             "/home/<user>/x and C:/Users/<user>/x",
             "typescript@5.9.3, @noble/curves, actions/checkout@v7",
             "/usr/local/bin and tools/home/x",
+            "/c/Users/<user>/x and https://example.com/u/users/anyone",
         ]
     )
     root = _tree(tmp_path, files={"docs/note.md": content.encode()})

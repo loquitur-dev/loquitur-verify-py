@@ -75,10 +75,10 @@ corpus archive, which are data.
 And no tracked text file holds, by its shape, personal data or a credential: an email address other
 than the addresses a publication carries on purpose (PUBLISHED_ADDRESSES below) and those of the
 domains reserved for examples and tests (RFC 2606 and RFC 6761); a path under a user's home
-directory, on Windows or POSIX; or a token in the form of a common service (GitHub, AWS, Slack,
-npm, PyPI, Google). A finding names the kind, the file and the line, never the value, so that a
-log of the run does not repeat it. tools/check_commit_messages.py holds commit messages to the same
-shapes.
+directory, on Windows or POSIX, the mounted drives of Git Bash, WSL and Cygwin (`/c`, `/mnt/c`)
+included; or a token in the form of a common service (GitHub, AWS, Slack, npm, PyPI, Google).
+A finding names the kind, the file and the line, never the value, so that a log of the run does not
+repeat it. tools/check_commit_messages.py holds commit messages to the same shapes.
 
 Every needle below is assembled from fragments: this file is scanned like every other, so a needle
 spelled out here would make the tool its own finding. The shapes are patterns whose own text does
@@ -218,7 +218,7 @@ PUBLISHED_ADDRESSES = frozenset(
 _EXAMPLE_DOMAIN = re.compile(
     r"(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$", re.IGNORECASE
 )
-_EMAIL = re.compile(r"(?<![\w.%+\-\[\]])([\w.%+\-\[\]]+)@((?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,})\b")
+_EMAIL = re.compile(r"(?<![\w.%+\-\[\]])([\w.%+\-\[\]]+)@((?:[\w\-]+\.)+(?:[^\W\d_]{2,}|xn--[A-Za-z0-9\-]+))\b")
 # Personal data and credentials by their shape, each a kind and its pattern. An email address is a
 # finding unless email_published allows it.
 SHAPES = (
@@ -228,12 +228,13 @@ SHAPES = (
         re.compile(
             r"(?i:\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+[^\\/\s\"'`<>*]+)"
             r"|(?<![\w.~])/(?:home|Users)/[^/\s\"'`<>*]+"
+            r"|(?<![\w.~/])(?:/mnt|/cygdrive)?/[A-Za-z]/(?i:users)/[^/\s\"'`<>*]+"
         ),
     ),
     (
         "a token in the form of a common service",
         re.compile(
-            r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+            r"(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
             r"|xox[abprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{16,}"
             r"|AIza[0-9A-Za-z_-]{35})"
         ),
