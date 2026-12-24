@@ -99,7 +99,12 @@ def test_personal_data_or_a_credential_by_its_shape_is_a_finding() -> None:
         "a path under a user's home directory": "".join(("Run from C:", "\\Users", "\\jdoe\\repo.")),
         "a token in the form of a common service": "".join(("The token gh", "p_", "a" * 36, ".")),
     }
-    for kind, body in cases.items():
+    others = (
+        ("a path under a user's home directory", "".join(("Run from /mnt/c/Us", "ers/jdoe/repo."))),
+        ("an email address", "".join(("Reported by jdoe", "@", "provider.xn--", "p1ai."))),
+        ("a token in the form of a common service", "".join(("The value X_gh", "p_", "a" * 36, "."))),
+    )
+    for kind, body in (*cases.items(), *others):
         found = check.problems(message("Say what the check reads", body))
         assert found == [f"a line carries {kind}"], (kind, found)
         assert all(body not in problem for problem in found)

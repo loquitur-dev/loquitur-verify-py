@@ -55,13 +55,14 @@ PUBLISHED_ADDRESSES = frozenset(
     }
 )
 EXAMPLE_DOMAIN = re.compile(r"(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$", re.IGNORECASE)
-EMAIL = re.compile(r"(?<![\w.%+\-\[\]])([\w.%+\-\[\]]+)@((?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,})\b")
+EMAIL = re.compile(r"(?<![\w.%+\-\[\]])([\w.%+\-\[\]]+)@((?:[\w\-]+\.)+(?:[^\W\d_]{2,}|xn--[A-Za-z0-9\-]+))\b")
 HOME_PATH = re.compile(
     r"(?i:\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+[^\\/\s\"'`<>*]+)"
     r"|(?<![\w.~])/(?:home|Users)/[^/\s\"'`<>*]+"
+    r"|(?<![\w.~/])(?:/mnt|/cygdrive)?/[A-Za-z]/(?i:users)/[^/\s\"'`<>*]+"
 )
 TOKEN = re.compile(
-    r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+    r"(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
     r"|xox[abprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{16,}"
     r"|AIza[0-9A-Za-z_-]{35})"
 )
