@@ -420,6 +420,7 @@ def verify_registry_link(
     registry_entry_path: str | Path,
     manifest_result: ManifestVerificationResult | None,
     p1_sha256_verified: str | None = None,
+    manifest_loaded: tuple[dict[str, Any], str] | None = None,
 ) -> RegistryLinkVerificationResult:
     """Verify the supplied public registry entry against local bundle material.
 
@@ -430,6 +431,12 @@ def verify_registry_link(
 
     ``p1_sha256_verified`` is the digest of a P1 that verified, or None; a receipt that
     names a p1_sha256 is held to it.
+
+    ``manifest_loaded`` is the manifest and its canonical digest (``loaded_manifest``) when
+    ``manifest_result`` is None: a manifest layer refused by a host failure on its sidecar or on a
+    declared member still loaded manifest.json, and the manifest digest the link compares is that
+    of manifest.json as loaded (registry-link.md section 4). With neither, there is no manifest
+    digest, and the checks that read it do not hold.
 
     Raises only when there is nothing to link: the entry file does not exist, or the
     bundle has no verification_receipt.json. A registry entry or a receipt that is present
@@ -551,7 +558,13 @@ def verify_registry_link(
     # stripped, and a bare or upper-case value never equals.
     registry_manifest_hash = _prefixed_sha256(entry.get("manifest_hash"))
     receipt_manifest_hash = _prefixed_sha256(receipt.get("manifest_sha256"))
-    manifest_actual = labelled(manifest_result.manifest_sha256_actual) if manifest_result is not None else None
+    manifest_document: dict[str, Any] | None = None
+    manifest_digest: str | None = None
+    if manifest_result is not None:
+        manifest_document, manifest_digest = manifest_result.manifest, manifest_result.manifest_sha256_actual
+    elif manifest_loaded is not None:
+        manifest_document, manifest_digest = manifest_loaded
+    manifest_actual = labelled(manifest_digest)
     checks.append(_field_check("manifest_hash", registry_manifest_hash, manifest_actual))
     checks.append(_field_check("receipt_manifest_sha256", receipt_manifest_hash, manifest_actual))
 
@@ -563,7 +576,7 @@ def verify_registry_link(
     # this bundle does not carry, and collect a PASS. Both are hard checks: the bundle_id
     # exactly equal to the manifest's (false when the manifest's is not a usable string), and
     # a non-null p1_sha256 equal to the verified P1 digest (false when P1 did not verify).
-    manifest_bundle_id = usable_bundle_id(manifest_result.manifest) if manifest_result is not None else None
+    manifest_bundle_id = usable_bundle_id(manifest_document)
     receipt_bundle_id = receipt.get("bundle_id")
     checks.append(
         RegistryLinkFieldCheck(

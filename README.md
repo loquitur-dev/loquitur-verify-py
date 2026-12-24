@@ -474,7 +474,9 @@ Exit codes, as `report-contract.md` section 4 defines them:
 - `3`: `INTERNAL_ERROR`, a fault of the verifier;
 - `4`: `UNSUPPORTED_VERSION`, an object of a version this verifier does not support;
 - `5`: `HOST_FAILURE`, the host failed an operation on your input; it says nothing about the
-  evidence;
+  evidence. A member of the bundle that the host fails to read is not such a run: it refuses the
+  manifest, P1 or envelope layer that reads it, and the run is `OFFLINE_FAIL`, exit `1`, with the
+  host error among its errors (`report-contract.md` section 3.1);
 - `64`: usage error, with no report.
 
 A run that exits `3`, `4` or `5` reports its `status` and a `null` `verdict`: it reached no

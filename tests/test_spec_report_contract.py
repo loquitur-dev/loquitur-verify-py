@@ -1213,6 +1213,29 @@ INPUT_REFUSALS = (
 )
 
 
+# The host rows that refuse a bundle layer (section 3.1 and bundle-objects.md section 6).
+LAYER_READ_ROWS = ("manifest_read_failed", "p1_read_failed", "envelope_read_failed")
+
+
+def test_a_host_failure_on_a_bundle_member_refuses_its_layer_and_fails_the_run() -> None:
+    """Section 3.1 states the rule this verifier applies to the three rows: the run is OFFLINE_FAIL
+    with the host error among its errors, and the rows for documents beside the bundle refuse no layer."""
+    text = " ".join(document(SPEC).split())
+    assert (
+        "A host failure on a bundle member brings a failure condition with it: the row "
+        "`manifest_read_failed`, `p1_read_failed` or `envelope_read_failed` refuses the layer that reads "
+        "the member" in text
+    )
+    assert (
+        "and the run is `OFFLINE_FAIL` with that host error among its errors, because rule 4 comes before rule 5"
+        in text
+    )
+    assert (
+        "`registry_link_read_failed`, `trust_registry_read_failed` and `trust_root_read_failed`, refuse no layer"
+        in text
+    )
+
+
 def test_every_error_code_and_its_condition(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rows = _error_rows()
     classes = {code(row["code"]): row["class"] for row in table(document(SPEC), ["code", "class", "condition"])}
@@ -1228,10 +1251,12 @@ def test_every_error_code_and_its_condition(tmp_path: Path, monkeypatch: pytest.
         if code_ in INPUT_REFUSALS or code_ in {"internal_error", "unsupported_version"}:
             assert emitted == [code_], (code_, emitted)
         # The status follows the row's class (section 3.1): content fails, host is HOST_FAILURE
-        # when nothing else fails, and the two rows that are not evidence have their own status.
+        # when nothing else fails, and the two rows that are not evidence have their own status. A
+        # host failure on a member of the manifest, P1 or envelope layer refuses that layer, and a
+        # refused layer fails: rule 4 comes before rule 5.
         expected_status = {
             "content": "OFFLINE_FAIL",
-            "host": "HOST_FAILURE" if emitted == [code_] else "OFFLINE_FAIL",
+            "host": "HOST_FAILURE" if emitted == [code_] and code_ not in LAYER_READ_ROWS else "OFFLINE_FAIL",
             "not evidence": {"internal_error": "INTERNAL_ERROR", "unsupported_version": "UNSUPPORTED_VERSION"}.get(
                 code_
             ),

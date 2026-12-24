@@ -6,11 +6,12 @@ semantic versioning once the public API stabilizes.
 
 ## [0.1.1]
 
-A documentation release of the 0.1 preview. It corrects and adds text, and adds release and
-repository checks; it changes no rule, schema, reason-code catalog, vocabulary, corpus, vector or
-verifier behavior. The package version is 0.1.1; the code of the package differs from 0.1.0 only in
-that number, which a report gives as `tool_version`, and in one docstring. `ERRATA.md` lists the
-errata of this release. `CONFORMANCE_CONSUMER.json` still names `loquitur-protocol-0.1.0` and the
+A documentation and conformance release of the 0.1 preview. It corrects and adds text, adds release
+and repository checks, and fixes one departure of the verifier from the specification (see
+"Fixed"); it changes no rule, schema, reason-code catalog, vocabulary, corpus or vector. The package
+version is 0.1.1; besides that fix, the code of the package differs from 0.1.0 only in that number,
+which a report gives as `tool_version`, and in docstrings. `ERRATA.md` lists the errata of this
+release. `CONFORMANCE_CONSUMER.json` still names `loquitur-protocol-0.1.0` and the
 release set `loquitur-release-set-0.1.0`: release 0.1.1 of the protocol changes no normative
 artifact, and the corpus is the same.
 
@@ -69,6 +70,20 @@ a vocabulary or a vector.
   and address, is not held to a sign-off that matches its author, as `CONTRIBUTING.md` says of
   Dependabot's commits; every other commit still is. `tests/test_release_workflow.py` runs the
   step over commits it makes.
+
+### Fixed
+- A conformance fix. When the host fails to read a member of the manifest, P1 or envelope layer
+  (`manifest_read_failed`, `p1_read_failed`, `envelope_read_failed`), for instance a file another
+  program holds locked or one without read permission, the run is now `OFFLINE_FAIL`, verdict
+  `FAIL`, exit `1`, with the host error among its errors, as `report-contract.md` section 3.1 and
+  `bundle-objects.md` section 6 require: the failure refuses the layer, and a refused layer fails.
+  Release 0.1.0 reported `HOST_FAILURE`, exit `5`, when no other condition failed. The errors and
+  the presence flags are unchanged. A receipt, a registry entry, a trust registry or a trust-root
+  document the host fails to read refuses no layer, and its run is still `HOST_FAILURE`, exit `5`.
+- With a registry entry, when the host fails to read `manifest.sha256` or a member the manifest
+  declares, the link is now judged against the digest of `manifest.json` as loaded, as
+  `registry-link.md` section 4 defines the manifest digest; 0.1.0 reported the link as not
+  holding. Only a `manifest.json` the host fails to read leaves no manifest digest.
 
 ### Security
 - `SECURITY.md` and `threat-model.md` §15 of the protocol: the private key of the demo

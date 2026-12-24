@@ -52,6 +52,7 @@ from .manifest import (
     ManifestVerificationError,
     ManifestVerificationResult,
     is_reserved_member,
+    loaded_manifest,
     manifest_canonical_sha256,
     read_manifest,
     read_stored_manifest_sha256,
@@ -1271,6 +1272,7 @@ def _link_stage(
     *,
     registry_entry_path: str | Path,
     manifest_result: ManifestVerificationResult | None,
+    manifest_loaded: tuple[dict[str, Any], str] | None,
     p1_digest_verified: str | None,
     receipt_violations: list[str] | None,
     receipt_read_failed: bool,
@@ -1296,6 +1298,7 @@ def _link_stage(
             registry_entry_path=registry_entry_path,
             manifest_result=manifest_result,
             p1_sha256_verified=p1_digest_verified,
+            manifest_loaded=manifest_loaded,
         )
         link_read_error = link_result.read_error
         receipt_missing = link_result.receipt_missing
@@ -1573,6 +1576,11 @@ def _verify_bundle_root(
     manifest_result, rows = _manifest_stage(bundle_root, inventory)
     errors.extend(rows.errors)
     notes.extend(rows.notes)
+    # The manifest digest the link compares when the manifest layer did not complete: that of
+    # manifest.json as loaded, which a host failure on the sidecar or on a declared member leaves
+    # (registry-link.md section 4). The envelope layer is not given it: its links to a manifest
+    # layer that was refused do not hold (bundle-objects.md section 6).
+    manifest_loaded = loaded_manifest(bundle_root) if manifest_result is None else None
     p1_result, rows = _p1_stage(bundle_root)
     errors.extend(rows.errors)
     notes.extend(rows.notes)
@@ -1611,6 +1619,7 @@ def _verify_bundle_root(
             bundle_root,
             registry_entry_path=registry_entry_path,
             manifest_result=manifest_result,
+            manifest_loaded=manifest_loaded,
             p1_digest_verified=p1_digest_verified,
             receipt_violations=receipt_violations,
             receipt_read_failed=receipt_read_failed,
@@ -1743,6 +1752,13 @@ class _Decision:
     checks_evaluated: tuple[str, ...]
 
 
+# The rows of report-contract.md section 5.3 for a host failure on a member of the manifest, P1 or
+# envelope layer: each refuses its layer.
+_BUNDLE_MEMBER_READ_ERRORS: frozenset[str] = frozenset(
+    {"manifest_read_failed", "p1_read_failed", "envelope_read_failed"}
+)
+
+
 def _decide(facts: _RunFacts) -> _Decision:
     """The status, review reasons and checks of a bundle run (report-contract.md sections 3 and 5)."""
     manifest_result = facts.manifest
@@ -1754,20 +1770,21 @@ def _decide(facts: _RunFacts) -> _Decision:
     codes = [error.get("code", "") for error in ordered]
     content_error = any(code not in HOST_ERROR_CODES for code in codes)
     host_error = any(code in HOST_ERROR_CODES for code in codes)
-    manifest_unread_by_host = manifest_result is None and "manifest_verification_failed" not in codes
-    p1_unread_by_host = p1_result is None and "p1_verification_failed" not in codes
+    # report-contract.md section 3.1: a host failure on a bundle member refuses the layer that
+    # reads it (bundle-objects.md section 6), a refused layer fails, and the run is OFFLINE_FAIL
+    # with the host error among its errors, because rule 4 comes before rule 5. A host failure on
+    # a document beside the bundle refuses no layer, and leaves the run HOST_FAILURE unless a
+    # failure condition holds.
+    layer_unread = any(code in _BUNDLE_MEMBER_READ_ERRORS for code in codes)
     manifest_failed = manifest_result is not None and not manifest_result.ok
     p1_failed = p1_result is not None and p1_result.status == STATUS_OFFLINE_FAIL
-    envelope_failed = (
-        envelope_result is not None
-        and envelope_result.status == STATUS_OFFLINE_FAIL
-        and not (manifest_unread_by_host or p1_unread_by_host)
-    )
+    envelope_failed = envelope_result is not None and envelope_result.status == STATUS_OFFLINE_FAIL
     link_failed = registry_link_result is not None and not registry_link_result.link_holds
     committed_fail = "registry_entry_verdict_fail" in codes
     trust_failed = tr is not None and tr.failed
     failure = (
         content_error
+        or layer_unread
         or manifest_failed
         or p1_failed
         or envelope_failed
