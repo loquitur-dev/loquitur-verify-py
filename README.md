@@ -576,6 +576,21 @@ Reading a directory bundle has limits an operator should know:
 - Member names resolve exactly as the directory lists them: a manifest declaring `P1.JSON` does
   not name `p1.json`, whatever the host filesystem would open.
 
+Memory and time are bounded only by the input bounds, as `threat-model.md` section 4 says, and
+within them some inputs cost much, in a directory bundle and in an archive alike:
+
+- A `manifest.json` within the 20 MiB member bound can declare tens of thousands of deeply nested
+  names, and the member-name conflict check keeps every directory each name implies. Memory and
+  time grow with the number and the depth of the names: about 1.7 GB and 30 seconds for a 6 MB
+  manifest in a 68 KB archive, measured on one machine.
+- The registry entry and the trust registry have no size bound: the 20 MiB bound applies to
+  bundle members only, and the verifier reads and parses the whole file. A 30 MB registry entry
+  cost about 900 MB and a minute of processor time.
+
+No such run gives `PASS`; one that completes is `OFFLINE_FAIL`. Verify material from a party you
+do not trust in a process whose memory and time you limit, and bound the size of the documents you
+pass. `docs/preview-limitations.md` of `loquitur-protocol` lists the same limits.
+
 ## Signature verification
 
 The `authorization` check verifies secp256k1 ECDSA signatures with pyca/`cryptography`

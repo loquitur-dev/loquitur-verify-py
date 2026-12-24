@@ -22,6 +22,11 @@ fixtures. Report security issues that affect that surface, including:
 - package supply-chain or build/release risks;
 - documentation wording that could cause unsafe integration or unsupported trust assumptions.
 
+The memory and time some inputs cost within the input bounds are known limits, stated in the
+README under "Reading a bundle": a manifest that declares many deeply nested names, and a registry
+entry or trust registry of any size, can cost much memory and time. A cost beyond what is stated
+there is in scope.
+
 ## Out of scope for this repository
 
 This repository does not by itself prove legal ownership, valuation correctness, regulatory
