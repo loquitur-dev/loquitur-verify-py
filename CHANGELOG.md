@@ -4,7 +4,7 @@ All notable changes to `loquitur-verify` are documented in this file.
 The format follows Keep a Changelog conventions; the project targets
 semantic versioning once the public API stabilizes.
 
-## [0.1.1]
+## [0.1.1] - 2026-12-31
 
 A documentation and conformance release of the 0.1 preview. It corrects and adds text, adds release
 and repository checks, and fixes one departure of the verifier from the specification (see
